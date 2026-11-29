@@ -1,0 +1,19 @@
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+
+# Vercel
+.vercel/
