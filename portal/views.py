@@ -53,6 +53,11 @@ class SeleccionReporte(forms.Form):
 
 
 @require_safe
+def acceso(request):
+    return render(request, "portal/acceso.html")
+
+
+@require_safe
 def inicio(request):
     conteos = Counter(registro.estado for registro in CALIFICACIONES)
     return render(request, "portal/inicio.html", {

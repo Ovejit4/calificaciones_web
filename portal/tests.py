@@ -2,6 +2,20 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 
+class AccesoDemostracionTests(SimpleTestCase):
+    def test_acceso_muestra_credenciales_inhabilitadas(self):
+        ruta = reverse("acceso")
+        respuesta = self.client.get(ruta)
+        self.assertTemplateUsed(respuesta, "portal/acceso.html")
+        for texto in ("Ingresa a tu cuenta", "Pantalla de demostración", "RUT", "Contraseña", "Ingresar"):
+            self.assertContains(respuesta, texto)
+        self.assertContains(respuesta, " disabled ", count=3)
+        self.assertNotContains(respuesta, "<form")
+        self.assertFalse(respuesta.cookies)
+        self.assertEqual(self.client.head(ruta).status_code, 200)
+        self.assertEqual(self.client.post(ruta).status_code, 405)
+
+
 class PortalDemostracionTests(SimpleTestCase):
     def test_navegacion_compartida_y_pagina_activa(self):
         rutas = (

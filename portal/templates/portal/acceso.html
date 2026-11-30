@@ -1,0 +1,47 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso | NUAM</title>
+  <link rel="stylesheet" href="{% static 'portal/acceso.css' %}">
+</head>
+<body>
+  <main class="acceso-page">
+    <section class="acceso-card" aria-labelledby="acceso-titulo">
+      <header class="acceso-brand" aria-label="NUAM Calificaciones tributarias">
+        <span class="acceso-brand-mark" aria-hidden="true">N</span>
+        <div class="acceso-brand-text">
+          <p class="acceso-brand-name">NUAM</p>
+          <p class="acceso-brand-sub">Calificaciones tributarias</p>
+        </div>
+      </header>
+
+      <p class="acceso-demo" role="status">Pantalla de demostración. La autenticación real está pendiente de implementación.</p>
+
+      <h1 id="acceso-titulo">Ingresa a tu cuenta</h1>
+      <p class="acceso-policy">Tu sesión se cierra tras 15 minutos sin actividad como política prevista.</p>
+
+      <div class="acceso-alert" aria-label="Ejemplo de mensaje de error">
+        <p class="acceso-alert-label">Ejemplo</p>
+        <p>Credenciales inválidas</p>
+      </div>
+
+      <div class="acceso-field">
+        <label class="acceso-label" for="rut">RUT</label>
+        <input class="acceso-input" id="rut" name="rut" type="text" autocomplete="username" inputmode="text" disabled value="" aria-disabled="true">
+      </div>
+
+      <div class="acceso-field">
+        <label class="acceso-label" for="contrasena">Contraseña</label>
+        <input class="acceso-input" id="contrasena" name="contrasena" type="password" autocomplete="current-password" disabled value="" aria-disabled="true">
+      </div>
+
+      <div class="acceso-actions">
+        <button class="acceso-button" type="button" disabled aria-disabled="true">Ingresar</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

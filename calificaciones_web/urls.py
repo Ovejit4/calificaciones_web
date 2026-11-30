@@ -2,11 +2,12 @@ from django.urls import path
 
 from cargas.views import prevalidar_carga
 from portal import modulos, operacion
-from portal.views import calificaciones, declaraciones, inicio, reportes
+from portal.views import acceso, calificaciones, declaraciones, inicio, reportes
 
 
 urlpatterns = [
     path("", inicio, name="inicio"),
+    path("acceso/", acceso, name="acceso"),
     path("calificaciones/", calificaciones, name="calificaciones"),
     path("carga/", prevalidar_carga, name="carga"),
     path("declaraciones/", declaraciones, name="declaraciones"),
