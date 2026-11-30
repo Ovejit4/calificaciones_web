@@ -4,7 +4,10 @@ from django.urls import reverse
 
 class PortalDemostracionTests(SimpleTestCase):
     def test_navegacion_compartida_y_pagina_activa(self):
-        rutas = ("inicio", "calificaciones", "carga", "declaraciones", "reportes", "usuarios", "corredoras")
+        rutas = (
+            "inicio", "calificaciones", "carga", "declaraciones", "reportes", "usuarios", "corredoras",
+            "calculo", "alertas", "bitacora", "respaldos",
+        )
         for activa in rutas:
             with self.subTest(activa=activa):
                 respuesta = self.client.get(reverse(activa))
@@ -14,8 +17,6 @@ class PortalDemostracionTests(SimpleTestCase):
                 self.assertContains(respuesta, f'aria-current="page" href="{reverse(activa)}"')
                 for destino in rutas:
                     self.assertContains(respuesta, f'href="{reverse(destino)}"')
-                for pendiente in ("Ingreso y cálculo", "Alertas", "Bitácora"):
-                    self.assertContains(respuesta, f"<span>{pendiente}</span><small>Pendiente</small>")
 
     def test_inicio_muestra_conteos_de_la_muestra_y_enlace_filtrado(self):
         respuesta = self.client.get("/")
@@ -119,3 +120,39 @@ class PortalDemostracionTests(SimpleTestCase):
         self.assertContains(self.client.get(ruta, {"buscar": "demo c"}), "COR-DEMO-C")
         self.assertContains(self.client.get(ruta, {"buscar": "Demo B", "mercado": "Santiago"}), "No hay corredoras")
         self.assertEqual(self.client.post(ruta).status_code, 405)
+
+    def test_calculo_y_alertas_consultan_ejemplos_sin_calcular(self):
+        alertas = self.client.get(reverse("alertas"), {"corredora": "Corredora Demo B", "instrumento": "ficticio"})
+        self.assertContains(alertas, "AL-DEMO-02")
+        self.assertNotContains(alertas, "AL-DEMO-01")
+        self.assertContains(alertas, 'href="/calculo/?instrumento=FICTICIO-B"')
+        calculo = self.client.get(reverse("calculo"), {"instrumento": "FICTICIO-B", "ejercicio": "2025"})
+        self.assertContains(calculo, "Monto 29")
+        self.assertContains(calculo, "aclarar 8–19 frente a 8–16")
+        self.assertNotContains(calculo, "FICTICIO-A")
+        self.assertContains(self.client.get(reverse("calculo"), {"instrumento": "sin coincidencia"}), "No hay ejemplos")
+
+    def test_bitacora_filtra_fechas_inclusivas_accion_y_usuario(self):
+        ruta = reverse("bitacora")
+        resultado = self.client.get(ruta, {
+            "desde": "2026-04-04", "hasta": "2026-04-04", "accion": "Carga masiva", "usuario": "usr-demo-02",
+        })
+        self.assertContains(resultado, "LOTE-DEMO-01")
+        self.assertNotContains(resultado, "REG-DEMO-01")
+        por_nombre = self.client.get(ruta, {"usuario": "angela", "accion": "Eliminar"})
+        self.assertContains(por_nombre, "REG-DEMO-02")
+        self.assertNotContains(por_nombre, "REG-DEMO-01")
+        invertido = self.client.get(ruta, {"desde": "2026-04-05", "hasta": "2026-04-04"})
+        self.assertContains(invertido, "La fecha final debe ser igual o posterior")
+        self.assertNotContains(invertido, "LOTE-DEMO-01")
+
+    def test_respaldos_filtra_estado_y_vistas_previas_son_solo_lectura(self):
+        fallidos = self.client.get(reverse("respaldos"), {"estado": "Falló"})
+        self.assertContains(fallidos, "04-04-2026")
+        self.assertContains(fallidos, "<td>Reintentar</td>", html=True)
+        self.assertNotContains(fallidos, "120 MB")
+        for nombre in ("calculo", "alertas", "bitacora", "respaldos"):
+            with self.subTest(nombre=nombre):
+                ruta = reverse(nombre)
+                self.assertContains(self.client.get(ruta), "Datos ficticios de demostración")
+                self.assertEqual(self.client.post(ruta).status_code, 405)

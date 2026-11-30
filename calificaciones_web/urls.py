@@ -1,7 +1,7 @@
 from django.urls import path
 
 from cargas.views import prevalidar_carga
-from portal import modulos
+from portal import modulos, operacion
 from portal.views import calificaciones, declaraciones, inicio, reportes
 
 
@@ -13,4 +13,8 @@ urlpatterns = [
     path("reportes/", reportes, name="reportes"),
     path("usuarios/", modulos.usuarios, name="usuarios"),
     path("corredoras/", modulos.corredoras, name="corredoras"),
+    path("calculo/", operacion.calculo, name="calculo"),
+    path("alertas/", operacion.alertas, name="alertas"),
+    path("bitacora/", operacion.bitacora, name="bitacora"),
+    path("respaldos/", operacion.respaldos, name="respaldos"),
 ]

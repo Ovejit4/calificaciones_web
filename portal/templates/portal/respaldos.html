@@ -1,0 +1,28 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Respaldos de la base de datos{% endblock %}
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-respaldos">
+    <header class="page-head">
+      <div><h1 id="titulo-respaldos">Respaldos de la base de datos</h1><p class="sub">Revisa ejemplos de tamaño, cifrado y estado en el historial.</p></div>
+      <span class="demo-label">Datos ficticios de demostración</span>
+    </header>
+    {% include "portal/filtros_modulo.html" with ruta_filtros="respaldos" boton_filtros="Filtrar" %}
+    {% if registros %}
+      <div class="table-wrap" role="region" aria-label="Historial de respaldos de demostración" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Tamaño</th><th scope="col">Cifrado</th><th scope="col">Estado de ejemplo</th><th scope="col">Acción pendiente</th></tr></thead>
+          <tbody>{% for respaldo in registros %}
+            <tr>
+              <th scope="row">{{ respaldo.fecha|date:"d-m-Y H:i" }}</th><td>{{ respaldo.tamano }}</td><td>{{ respaldo.cifrado }}</td>
+              <td><span class="tag {% if respaldo.estado == 'Falló' %}error{% else %}success{% endif %}">{{ respaldo.estado }}</span></td>
+              <td>{% if respaldo.estado == 'Falló' %}Reintentar{% else %}Restaurar{% endif %}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    {% elif not formulario.errors %}
+      <p class="result-summary">No hay respaldos de demostración para estos filtros.</p>
+    {% endif %}
+    <p class="muted">Respaldar ahora, restaurar, reintentar y consultar la programación real requieren integración.</p>
+  </section>
+{% endblock %}
