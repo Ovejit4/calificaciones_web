@@ -26,6 +26,8 @@
     <div class="action-grid">
       <a class="action-card" href="{% url 'calificaciones' %}"><strong>Consultar calificaciones</strong><span>Busca por ejercicio, mercado, origen, corredora o estado.</span></a>
       <a class="action-card" href="{% url 'carga' %}"><strong>Prevalidar un CSV</strong><span>Revisa las columnas y los datos antes de importar.</span></a>
+      <a class="action-card" href="{% url 'declaraciones' %}"><strong>Consultar declaraciones</strong><span>Revisa los estados por período.</span></a>
+      <a class="action-card" href="{% url 'reportes' %}"><strong>Revisar reportes y certificados</strong><span>Selecciona un tipo, un período y un formato.</span></a>
     </div>
 
     {% if en_revision %}

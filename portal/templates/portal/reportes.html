@@ -10,6 +10,28 @@
       </div>
       <span class="demo-label">Datos ficticios de demostración</span>
     </header>
+    <form class="filter-grid" method="get" action="{% url 'reportes' %}">
+      {% for campo in formulario %}
+        <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+      {% endfor %}
+      <div class="actions">
+        <button class="button" type="submit">Revisar selección</button>
+        {% if formulario.is_bound %}<a class="button secondary" href="{% url 'reportes' %}">Limpiar selección</a>{% endif %}
+      </div>
+    </form>
+    {% if formulario.errors %}
+      <p class="alert error">Corrige la selección de reporte, período o formato.</p>
+    {% elif seleccion %}
+      <h2>Selección de demostración</h2>
+      <p>{{ seleccion.documento }} · {{ seleccion.periodo }} · {{ seleccion.formato }}</p>
+      {% if seleccion.cantidad %}
+        <p class="alert success">La muestra tiene {{ seleccion.cantidad }} calificaciones asociadas a este tipo y período.</p>
+      {% else %}
+        <p class="alert review">No existen registros tributarios consolidados de demostración para la selección.</p>
+      {% endif %}
+      <p><a href="{% url 'declaraciones' %}?periodo={{ seleccion.periodo }}">Ver declaraciones del período {{ seleccion.periodo }}</a></p>
+    {% endif %}
+    <p class="muted">Exportación, consulta por RUT de inversionista y descarga de archivos del historial pendientes de integración. También queda pendiente confirmar los formatos habilitados para cada reporte.</p>
     <h2>Descargas recientes</h2>
     <div class="table-wrap" role="region" aria-label="Historial ficticio de descargas" tabindex="0">
       <table>

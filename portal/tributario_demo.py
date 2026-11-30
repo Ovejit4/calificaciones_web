@@ -13,6 +13,7 @@ ESTADOS_DECLARACION = {
     "declarada": ("Declarada", "success"),
 }
 FORMATOS = {"excel": "Excel", "pdf": "PDF"}
+PERIODOS = ("2025", "2024", "2021")
 
 
 @dataclass(frozen=True)

@@ -10,24 +10,42 @@
       </div>
       <span class="demo-label">Datos ficticios de demostración</span>
     </header>
-    <div class="table-wrap" role="region" aria-label="Estados de declaraciones de demostración" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Declaración</th><th scope="col">Período</th><th scope="col">Corredora</th><th scope="col">Calificaciones</th><th scope="col">Estado</th><th scope="col">Actualizado</th></tr>
-        </thead>
-        <tbody>
-          {% for declaracion in declaraciones %}
-            <tr>
-              <th scope="row">{{ declaracion.documento }}</th>
-              <td>{{ declaracion.periodo|stringformat:"d" }}</td>
-              <td>{{ declaracion.corredora }}</td>
-              <td>{{ declaracion.cantidad }}</td>
-              <td><span class="tag {{ declaracion.estado_clase }}">{{ declaracion.estado_texto }}</span></td>
-              <td><time datetime="{{ declaracion.actualizada|date:'Y-m-d' }}">{{ declaracion.actualizada|date:"d-m-Y" }}</time></td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <form class="filter-grid" method="get" action="{% url 'declaraciones' %}">
+      {% for campo in formulario %}
+        <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+      {% endfor %}
+      <div class="actions">
+        <button class="button" type="submit">Filtrar declaraciones</button>
+        <a class="button secondary" href="{% url 'declaraciones' %}">Limpiar filtros</a>
+      </div>
+    </form>
+    {% if formulario.errors %}
+      <p class="alert error">Corrige los filtros indicados para consultar las declaraciones.</p>
+    {% elif declaraciones %}
+      <p class="result-summary">{{ declaraciones|length }} {% if declaraciones|length == 1 %}declaración{% else %}declaraciones{% endif %}</p>
+      <div class="table-wrap" role="region" aria-label="Estados de declaraciones de demostración" tabindex="0">
+        <table>
+          <thead>
+            <tr><th scope="col">Declaración</th><th scope="col">Período</th><th scope="col">Corredora</th><th scope="col">Calificaciones</th><th scope="col">Estado</th><th scope="col">Actualizado</th><th scope="col">Reporte</th></tr>
+          </thead>
+          <tbody>
+            {% for declaracion in declaraciones %}
+              <tr>
+                <th scope="row">{{ declaracion.documento }}</th>
+                <td>{{ declaracion.periodo|stringformat:"d" }}</td>
+                <td>{{ declaracion.corredora }}</td>
+                <td>{{ declaracion.cantidad }}</td>
+                <td><span class="tag {{ declaracion.estado_clase }}">{{ declaracion.estado_texto }}</span></td>
+                <td><time datetime="{{ declaracion.actualizada|date:'Y-m-d' }}">{{ declaracion.actualizada|date:"d-m-Y" }}</time></td>
+                <td><a href="{% url 'reportes' %}?reporte={{ declaracion.tipo }}&amp;periodo={{ declaracion.periodo|stringformat:'d' }}&amp;formato=excel" aria-label="Revisar {{ declaracion.documento }} del período {{ declaracion.periodo|stringformat:'d' }} en Reportes">Revisar reporte</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="alert review">No existen declaraciones de demostración para los filtros seleccionados.</p>
+    {% endif %}
+    <p class="muted">La consulta de estados y totales reales está pendiente de conexión.</p>
   </section>
 {% endblock %}
