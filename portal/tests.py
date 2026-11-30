@@ -4,7 +4,7 @@ from django.urls import reverse
 
 class PortalDemostracionTests(SimpleTestCase):
     def test_navegacion_compartida_y_pagina_activa(self):
-        rutas = ("inicio", "calificaciones", "carga", "declaraciones", "reportes")
+        rutas = ("inicio", "calificaciones", "carga", "declaraciones", "reportes", "usuarios", "corredoras")
         for activa in rutas:
             with self.subTest(activa=activa):
                 respuesta = self.client.get(reverse(activa))
@@ -100,3 +100,22 @@ class PortalDemostracionTests(SimpleTestCase):
         invalido = self.client.get(ruta, {"reporte": "dj-1949", "periodo": "2025", "formato": "zip"})
         self.assertContains(invalido, "Corrige la selección de reporte, período o formato")
         self.assertIsNone(invalido.context["seleccion"])
+
+    def test_usuarios_busca_por_nombre_o_rut_y_combina_rol_y_estado(self):
+        ruta = reverse("usuarios")
+        self.assertContains(self.client.get(ruta, {"buscar": "angela"}), "Ángela Demo")
+        bloqueado = self.client.get(ruta, {"buscar": "00000104x", "rol": "Corredor", "estado": "Bloqueado"})
+        self.assertContains(bloqueado, "Diego Demo")
+        self.assertContains(bloqueado, "Desbloquear (pendiente)")
+        self.assertNotContains(bloqueado, "Ángela Demo")
+        self.assertContains(self.client.get(ruta, {"buscar": "Diego", "estado": "Activo"}), "No hay usuarios")
+        self.assertEqual(self.client.post(ruta).status_code, 405)
+
+    def test_corredoras_busca_y_filtra_mercado(self):
+        ruta = reverse("corredoras")
+        resultado = self.client.get(ruta, {"buscar": "00.000.202-X", "mercado": "Lima"})
+        self.assertContains(resultado, "Corredora Demo B")
+        self.assertNotContains(resultado, "Corredora Demo C")
+        self.assertContains(self.client.get(ruta, {"buscar": "demo c"}), "COR-DEMO-C")
+        self.assertContains(self.client.get(ruta, {"buscar": "Demo B", "mercado": "Santiago"}), "No hay corredoras")
+        self.assertEqual(self.client.post(ruta).status_code, 405)

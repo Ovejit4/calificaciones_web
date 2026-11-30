@@ -1,0 +1,40 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Usuarios y roles{% endblock %}
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-usuarios">
+    <header class="page-head">
+      <div><h1 id="titulo-usuarios">Usuarios y roles</h1><p class="sub">Consulta perfiles, roles y estados de acceso.</p></div>
+      <span class="demo-label">Datos ficticios de demostración</span>
+    </header>
+    {% include "portal/filtros_modulo.html" with ruta_filtros="usuarios" %}
+    {% if registros %}
+      <div class="table-wrap" role="region" aria-label="Usuarios de demostración" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Nombre</th><th scope="col">RUT</th><th scope="col">Corredora</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+          <tbody>
+            {% for usuario in registros %}
+              <tr>
+                <th scope="row">{{ usuario.nombre }}</th><td>{{ usuario.rut }}</td><td>{{ usuario.corredora }}</td><td>{{ usuario.rol }}</td>
+                <td><span class="tag {% if usuario.estado == 'Activo' %}success{% else %}error{% endif %}">{{ usuario.estado }}</span></td>
+                <td>{% if usuario.estado == 'Bloqueado' %}Desbloquear (pendiente){% else %}Guardar rol · Restablecer clave · Desactivar (pendientes){% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif not formulario.errors %}
+      <p class="result-summary">No hay usuarios de demostración para estos filtros.</p>
+    {% endif %}
+    <p class="muted">Crear usuarios, guardar roles, restablecer claves, desbloquear y desactivar cuentas requieren integración.</p>
+    <h2>Permisos por rol</h2>
+    <p class="muted">Referencia del prototipo para la futura integración de permisos.</p>
+    <div class="table-wrap" role="region" aria-label="Matriz de permisos de referencia" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Acción</th><th scope="col">Administrador</th><th scope="col">Analista</th><th scope="col">Corredor</th><th scope="col">Auditor</th></tr></thead>
+        <tbody>{% for accion, admin, analista, corredor, auditor in permisos %}
+          <tr><th scope="row">{{ accion }}</th><td>{{ admin }}</td><td>{{ analista }}</td><td>{{ corredor }}</td><td>{{ auditor }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
