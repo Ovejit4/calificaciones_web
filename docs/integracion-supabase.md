@@ -24,6 +24,13 @@ Las pantallas de consulta y vista previa usan muestras locales de demostración.
 - Acordar el catálogo persistido de estados de calificación y su relación con la vista, que hoy usa `pendiente`, `en-revision` y `declarado`.
 - Mantener pendientes la plantilla oficial y sus campos obligatorios, el formato de fecha, la llave de negocio, los duplicados dentro del lote y la suma de factores **8–19 frente a 8–16**. La muestra y los filtros de la interfaz no fijan esas reglas.
 
+## Integración futura de acceso
+
+- **Inicio de sesión.** Para habilitar el acceso con RUT y contraseña, confirmar cómo se vincula el RUT a una identidad de Supabase Auth y asociar esa identidad a un perfil. La demo no envía credenciales ni crea sesión.
+- **Cierre y expiración.** Conectar el cierre de sesión, invalidar la sesión de la aplicación y la del proveedor según el alcance acordado y aplicar la política prevista de 15 minutos de inactividad.
+- **Recuperación de contraseña.** Conectar el envío de un enlace temporal al canal verificado. Usar una respuesta genérica que no revele si existe la cuenta.
+- **Autorización.** Confirmar el catálogo de permisos y comprobar en el servidor el rol y las corredoras autorizadas para cada consulta y operación.
+
 ## Usuarios, corredoras y vistas previas operativas
 
 La matriz de Usuarios es una referencia del prototipo. Confirmar los permisos definitivos por rol y ámbito antes de conectar cuentas y registros reales.

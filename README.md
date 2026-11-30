@@ -19,11 +19,14 @@ $env:DJANGO_DEBUG = '1'
 
 Para preparar un entorno nuevo, instala las dependencias de `requirements.txt`. Las pantallas funcionan localmente sin credenciales ni migraciones.
 
-1. Abre `http://127.0.0.1:8000/` para ver el resumen operativo. Sus indicadores de demostración abren la consulta filtrada por estado.
-2. En **Calificaciones** (`/calificaciones/`), combina filtros con **Buscar** y vuelve a la muestra completa con **Limpiar filtros**. Por ejemplo, ejercicio `2025` y mercado `Lima` devuelven el instrumento ficticio `FICTICIO-B`.
-3. En **Carga masiva CSV** (`/carga/`), selecciona un archivo ficticio y usa **Prevalidar archivo**. La vista previa no guarda calificaciones.
-4. En **Estado de declaraciones** (`/declaraciones/`) y **Reportes** (`/reportes/`), revisa la muestra tributaria y navega entre ambas pantallas.
-5. El menú también abre los seis módulos de consulta y vista previa descritos a continuación.
+1. Abre `http://127.0.0.1:8000/acceso/`. Comprueba que se muestre el aviso de demostración, que **RUT** y **Contraseña** estén vacíos y deshabilitados y que **Ingresar** esté deshabilitado. Pulsa **Ver demostración** para ir a **Inicio** (`/`).
+2. En **Inicio** (`/`), verifica que el menú muestre **Acceso** cerca de **Inicio** y que el enlace abra `/acceso/`. Los indicadores de demostración abren la consulta filtrada por estado.
+3. En **Calificaciones** (`/calificaciones/`), combina filtros con **Buscar** y vuelve a la muestra completa con **Limpiar filtros**. Por ejemplo, ejercicio `2025` y mercado `Lima` devuelven el instrumento ficticio `FICTICIO-B`.
+4. En **Carga masiva CSV** (`/carga/`), selecciona un archivo ficticio y usa **Prevalidar archivo**. La vista previa no guarda calificaciones.
+5. En **Estado de declaraciones** (`/declaraciones/`) y **Reportes** (`/reportes/`), revisa la muestra tributaria y navega entre ambas pantallas.
+6. El menú también abre los seis módulos de consulta y vista previa descritos a continuación.
+
+Repite el recorrido entre **Acceso** e **Inicio** en escritorio y a 320 px. Comprueba que la tarjeta no desborde. En **Acceso**, usa Tab para enfocar **Ver demostración** y Enter para abrir **Inicio**.
 
 Consulta los campos y las acciones de la futura integración en [Integración con Supabase](docs/integracion-supabase.md).
 
