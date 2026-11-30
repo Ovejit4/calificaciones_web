@@ -15,6 +15,14 @@ class AccesoDemostracionTests(SimpleTestCase):
         self.assertEqual(self.client.head(ruta).status_code, 200)
         self.assertEqual(self.client.post(ruta).status_code, 405)
 
+    def test_acceso_enlaza_al_inicio_sin_crear_sesion(self):
+        acceso = self.client.get(reverse("acceso"))
+        self.assertContains(acceso, "Ver demostración")
+        self.assertContains(acceso, f'href="{reverse("inicio")}"')
+        inicio = self.client.get(reverse("inicio"))
+        self.assertContains(inicio, "Resumen operativo")
+        self.assertFalse(inicio.cookies)
+
 
 class PortalDemostracionTests(SimpleTestCase):
     def test_navegacion_compartida_y_pagina_activa(self):
@@ -31,6 +39,7 @@ class PortalDemostracionTests(SimpleTestCase):
                 self.assertContains(respuesta, f'aria-current="page" href="{reverse(activa)}"')
                 for destino in rutas:
                     self.assertContains(respuesta, f'href="{reverse(destino)}"')
+                self.assertContains(respuesta, f'href="{reverse("acceso")}"')
 
     def test_inicio_muestra_conteos_de_la_muestra_y_enlace_filtrado(self):
         respuesta = self.client.get("/")

@@ -15,6 +15,7 @@
       <nav class="side-links" aria-label="Principal">
         {% with ruta=request.resolver_match.url_name %}
           <a class="nav-item{% if ruta == 'inicio' %} nav-active{% endif %}"{% if ruta == 'inicio' %} aria-current="page"{% endif %} href="{% url 'inicio' %}">Inicio</a>
+          <a class="nav-item{% if ruta == 'acceso' %} nav-active{% endif %}"{% if ruta == 'acceso' %} aria-current="page"{% endif %} href="{% url 'acceso' %}">Acceso</a>
           <a class="nav-item{% if ruta == 'calificaciones' %} nav-active{% endif %}"{% if ruta == 'calificaciones' %} aria-current="page"{% endif %} href="{% url 'calificaciones' %}">Calificaciones</a>
           <a class="nav-item{% if ruta == 'carga' %} nav-active{% endif %}"{% if ruta == 'carga' %} aria-current="page"{% endif %} href="{% url 'carga' %}">Carga masiva CSV</a>
           <a class="nav-item{% if ruta == 'declaraciones' %} nav-active{% endif %}"{% if ruta == 'declaraciones' %} aria-current="page"{% endif %} href="{% url 'declaraciones' %}">Estado de declaraciones</a>
