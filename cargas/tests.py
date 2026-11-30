@@ -1,3 +1,5 @@
+from urllib.parse import unquote
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, SimpleTestCase
 from django.urls import reverse
@@ -21,6 +23,15 @@ class PrevalidacionCSVTests(SimpleTestCase):
     def test_post_exige_csrf(self):
         cliente = Client(enforce_csrf_checks=True)
         self.assertEqual(cliente.post(reverse("carga")).status_code, 403)
+
+    def test_formulario_permite_carga_con_token_csrf(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.get(reverse("carga"))
+        respuesta = cliente.post(reverse("carga"), {
+            "csrfmiddlewaretoken": cliente.cookies["csrftoken"].value,
+            "archivo": SimpleUploadedFile("prueba.csv", b"Ejercicio,Factor 8\n2025,0.25\n"),
+        })
+        self.assertContains(respuesta, "La revisión de datos no detectó errores.")
 
     def test_reconoce_encabezados_con_bom_tildes_espacios_y_reordenados(self):
         contenido = " factor  37 ; NÚMERO DE DIVIDENDO ;Ejercicio\r\n0,25;12;2025\r\n"
@@ -53,7 +64,67 @@ class PrevalidacionCSVTests(SimpleTestCase):
                 self.assertContains(self.subir(contenido, nombre), mensaje)
 
     def test_exige_un_solo_archivo(self):
-        archivo = lambda nombre: SimpleUploadedFile(nombre, b"Ejercicio")
-        for archivos in ([], [archivo("a.csv"), archivo("b.csv")]):
+        archivos_multiples = [
+            SimpleUploadedFile(nombre, b"Ejercicio") for nombre in ("a.csv", "b.csv")
+        ]
+        for archivos in ([], archivos_multiples):
             respuesta = self.client.post(reverse("carga"), {"archivo": archivos})
             self.assertContains(respuesta, "Selecciona un solo archivo CSV.")
+
+    def test_valida_precision_y_rango_individual_sin_aplicar_suma_de_factores(self):
+        respuesta = self.subir(
+            b"Ejercicio;Factor 8;Factor 16;Factor 19\n"
+            b"2025;0,80000000;0.80000000;1\n"
+            b"2026;-0.1;1.01;0.123456789\n"
+        )
+        resultado = respuesta.context["resultado"]
+        self.assertEqual(resultado.filas_revisadas, 2)
+        self.assertEqual(resultado.filas_con_errores, 1)
+        self.assertEqual(
+            [(error.linea, error.campo) for error in resultado.errores_filas],
+            [(3, "Factor 8"), (3, "Factor 16"), (3, "Factor 19")],
+        )
+        self.assertContains(respuesta, "El factor debe estar entre 0 y 1.", count=2)
+        self.assertContains(respuesta, "Se permiten hasta ocho decimales.")
+
+    def test_tipos_y_anchura_de_filas_con_reporte_sin_valores(self):
+        respuesta = self.subir(
+            b"Ejercicio,Secuencia,Tipo sociedad,Factor 10\n"
+            b"ABC,99999999999,Z,FICTICIO\n"
+            b"2025,123\n"
+            b",,,\n"
+        )
+        self.assertContains(respuesta, "Filas revisadas: 3. Filas con errores: 3.")
+        self.assertContains(respuesta, 'download="reporte-prevalidacion.txt"')
+        resultado = respuesta.context["resultado"]
+        reporte = unquote(resultado.enlace_reporte)
+        self.assertIn("Línea 2, columna 4 (Factor 10): Se espera un número decimal.", reporte)
+        self.assertIn("Línea 3: Se esperaban 4 columnas y se encontraron 2.", reporte)
+        self.assertIn("Línea 4: La fila no contiene datos.", reporte)
+        self.assertNotIn("FICTICIO", reporte)
+        self.assertIn("no-store", respuesta["Cache-Control"])
+
+    def test_detecta_errores_despues_de_la_muestra_y_acota_el_reporte(self):
+        respuesta = self.subir(b"Ejercicio\n" + 10 * b"2025\n" + 103 * b"invalido\n")
+        resultado = respuesta.context["resultado"]
+        self.assertEqual(len(resultado.filas), 10)
+        self.assertEqual(resultado.filas_revisadas, 113)
+        self.assertEqual(resultado.filas_con_errores, 103)
+        self.assertEqual(len(resultado.errores_filas), 100)
+        self.assertEqual(resultado.errores_filas[0].linea, 12)
+        self.assertIn("Errores adicionales sin detalle: 3.", unquote(resultado.enlace_reporte))
+
+    def test_indica_lineas_fisicas_y_detiene_lectura_de_un_registro_malformado(self):
+        respuesta = self.subir(
+            b'Instrumento,Factor 8\r\n"FICTICIO\r\nA",0.25\r\n\r\n"FICTICIO B\r\n'
+        )
+        self.assertEqual(respuesta.context["resultado"].filas[0].linea, 2)
+        self.assertContains(respuesta, "comienza en la línea 5")
+
+    def test_csv_con_encabezado_y_sin_filas(self):
+        self.assertContains(self.subir(b"Ejercicio\n\n"), "no tiene filas de datos")
+
+    def test_muestra_datos_escapados_de_filas_aprobadas(self):
+        respuesta = self.subir(b"Instrumento\n<script>alert(1)</script>\n")
+        self.assertContains(respuesta, "&lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertNotContains(respuesta, "<script>")

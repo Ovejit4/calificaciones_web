@@ -1,8 +1,11 @@
 import csv
+import re
 import unicodedata
 from dataclasses import dataclass, field
+from decimal import Decimal
 from io import StringIO
 from pathlib import PurePath
+from urllib.parse import quote
 
 
 CAMPOS_REFERENCIA = (
@@ -17,6 +20,11 @@ CAMPOS_REFERENCIA = (
     *(f"Factor {numero}" for numero in range(8, 38)),
 )
 LIMITE_BYTES = 1024 * 1024
+MAX_COLUMNAS = 100
+MAX_FILAS_VISTA_PREVIA = 10
+MAX_ERRORES_DETALLADOS = 100
+DECIMAL = re.compile(r"[+-]?[0-9]+(?:[.,]([0-9]+))?")
+ENTERO_CORTO = re.compile(r"[0-9]{1,10}")
 
 
 def normalizar_encabezado(etiqueta):
@@ -38,13 +46,53 @@ class Columna:
 
 
 @dataclass
+class ErrorFila:
+    linea: int
+    columna: int | None
+    campo: str
+    mensaje: str
+
+
+@dataclass
+class FilaVistaPrevia:
+    linea: int
+    valores: list[str]
+    tiene_errores: bool
+
+
+@dataclass
 class Prevalidacion:
     columnas: list[Columna] = field(default_factory=list)
     error_archivo: str = ""
+    filas: list[FilaVistaPrevia] = field(default_factory=list)
+    errores_filas: list[ErrorFila] = field(default_factory=list)
+    cantidad_errores_filas: int = 0
+    filas_revisadas: int = 0
+    filas_con_errores: int = 0
 
     @property
     def tiene_errores(self):
-        return bool(self.error_archivo or any(columna.error for columna in self.columnas))
+        return bool(
+            self.error_archivo
+            or self.cantidad_errores_filas
+            or any(columna.error for columna in self.columnas)
+        )
+
+    @property
+    def enlace_reporte(self):
+        lineas = [self.error_archivo] if self.error_archivo else []
+        for numero, columna in enumerate(self.columnas, start=1):
+            if columna.error:
+                lineas.append(f"Encabezado, columna {numero}: {columna.error}")
+        for error in self.errores_filas:
+            ubicacion = f"Línea {error.linea}"
+            if error.columna is not None:
+                ubicacion += f", columna {error.columna} ({error.campo})"
+            lineas.append(f"{ubicacion}: {error.mensaje}")
+        omitidos = self.cantidad_errores_filas - len(self.errores_filas)
+        if omitidos:
+            lineas.append(f"Errores adicionales sin detalle: {omitidos}.")
+        return "data:text/plain;charset=utf-8," + quote("\n".join(lineas))
 
 
 def leer_encabezado(contenido):
@@ -55,7 +103,7 @@ def leer_encabezado(contenido):
             encabezado = next(lector, [])
         except csv.Error:
             continue
-        candidatos.append((delimitador, encabezado))
+        candidatos.append((lector, encabezado))
 
     multiples = [candidato for candidato in candidatos if len(candidato[1]) > 1]
     if len(multiples) > 1:
@@ -63,6 +111,73 @@ def leer_encabezado(contenido):
     if not candidatos:
         raise ValueError("No se pudo leer la fila de encabezados del CSV.")
     return (multiples or candidatos)[0]
+
+
+def error_de_campo(campo, valor):
+    valor = valor.strip()
+    if not valor:
+        return ""
+    if campo == "Ejercicio" and not re.fullmatch(r"[0-9]{4}", valor):
+        return "Se esperan cuatro dígitos."
+    if campo == "Mercado" and len(valor) > 3:
+        return "Se permiten hasta tres caracteres."
+    if campo == "Instrumento" and len(valor) > 50:
+        return "Se permiten hasta 50 caracteres."
+    if campo == "Tipo sociedad" and valor not in {"A", "C"}:
+        return "Se espera A o C."
+    if campo in {"Secuencia", "Número de dividendo"} and not ENTERO_CORTO.fullmatch(valor):
+        return "Se esperan hasta diez dígitos."
+    if campo == "Valor histórico" or campo.startswith("Factor "):
+        numero = DECIMAL.fullmatch(valor)
+        if not numero:
+            return "Se espera un número decimal."
+        if campo.startswith("Factor "):
+            if len(numero[1] or "") > 8:
+                return "Se permiten hasta ocho decimales."
+            if not 0 <= Decimal(valor.replace(",", ".")) <= 1:
+                return "El factor debe estar entre 0 y 1."
+    return ""
+
+
+def revisar_filas(lector, resultado):
+    ancho = len(resultado.columnas)
+    while True:
+        linea = lector.line_num + 1
+        try:
+            valores = next(lector)
+        except StopIteration:
+            break
+        except csv.Error:
+            resultado.error_archivo = (
+                f"No se pudo leer el registro que comienza en la línea {linea}. "
+                "La revisión del archivo se detuvo."
+            )
+            return
+        if not valores:
+            continue
+        errores = []
+        if len(valores) != ancho:
+            mensaje = f"Se esperaban {ancho} columnas y se encontraron {len(valores)}."
+            errores.append(ErrorFila(linea, None, "", mensaje))
+        elif not any(valor.strip() for valor in valores):
+            errores.append(ErrorFila(linea, None, "", "La fila no contiene datos."))
+        else:
+            for numero, (columna, valor) in enumerate(zip(resultado.columnas, valores), start=1):
+                mensaje = error_de_campo(columna.campo, valor)
+                if mensaje:
+                    errores.append(ErrorFila(linea, numero, columna.campo, mensaje))
+        resultado.filas_revisadas += 1
+        if errores:
+            resultado.filas_con_errores += 1
+            resultado.cantidad_errores_filas += len(errores)
+            espacio = MAX_ERRORES_DETALLADOS - len(resultado.errores_filas)
+            resultado.errores_filas.extend(errores[:espacio])
+        if len(resultado.filas) < MAX_FILAS_VISTA_PREVIA:
+            muestra = valores[:ancho] + [""] * max(0, ancho - len(valores))
+            resultado.filas.append(FilaVistaPrevia(linea, muestra, bool(errores)))
+
+    if not resultado.filas_revisadas:
+        resultado.error_archivo = "El CSV contiene encabezados, pero no tiene filas de datos."
 
 
 def prevalidar_csv(archivo):
@@ -79,11 +194,13 @@ def prevalidar_csv(archivo):
         return Prevalidacion(error_archivo="El archivo contiene caracteres nulos y no se puede leer como CSV.")
 
     try:
-        _, encabezado = leer_encabezado(contenido)
+        lector, encabezado = leer_encabezado(contenido)
     except ValueError as error:
         return Prevalidacion(error_archivo=str(error))
     if not encabezado:
         return Prevalidacion(error_archivo="La primera fila debe contener los encabezados.")
+    if len(encabezado) > MAX_COLUMNAS:
+        return Prevalidacion(error_archivo=f"La vista previa admite hasta {MAX_COLUMNAS} columnas.")
 
     resultado = Prevalidacion()
     vistas = set()
@@ -99,4 +216,6 @@ def prevalidar_csv(archivo):
             columna.error = "Campo fuera del esquema de referencia."
         vistas.add(clave)
         resultado.columnas.append(columna)
+    if not resultado.tiene_errores:
+        revisar_filas(lector, resultado)
     return resultado

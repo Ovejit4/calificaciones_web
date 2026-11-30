@@ -19,7 +19,7 @@ $env:DJANGO_DEBUG = '1'
 
 Abre `http://127.0.0.1:8000/carga/`. Para preparar un entorno nuevo, instala las dependencias de `requirements.txt`. La vista previa funciona localmente sin credenciales ni migraciones.
 
-Guarda este ejemplo ficticio como `ejemplo.csv` en UTF-8 y súbelo. Deben aparecer cuatro encabezados reconocidos.
+Guarda este ejemplo ficticio como `ejemplo.csv` en UTF-8 y súbelo. Deben aparecer cuatro encabezados reconocidos y una fila sin errores detectados.
 
 ```csv
 Ejercicio,Instrumento,Secuencia,Factor 8
@@ -27,6 +27,10 @@ Ejercicio,Instrumento,Secuencia,Factor 8
 ```
 
 Duplica `Ejercicio`, añade una columna sin nombre o cambia `Factor 8` por `Campo inventado` para comprobar los mensajes por columna. El esquema de prueba usa las etiquetas del diccionario de carga como referencia provisional, y acepta reordenamientos y variantes de mayúsculas, tildes y espacios. La lectura local admite UTF-8 con o sin BOM, coma o punto y coma y archivos de hasta 1 MiB.
+
+Vuelve al ejemplo original. Cambia `0.25000000` por `invalido` para ver un error en la línea 2, columna 4. Prueba también con `1.01`, `0.123456789` o una fila con un separador de más. Para probar decimales con coma en un CSV separado por coma, escribe el valor entre comillas dobles, por ejemplo `"0,25"`.
+
+El reporte descargable contiene ubicaciones y motivos del rechazo. La revisión admite hasta 100 columnas, recorre todas las filas que se pueden leer, muestra hasta 10 y detalla hasta 100 errores. Los campos vacíos se dejan pendientes de las reglas de obligatoriedad.
 
 ### Decisiones pendientes
 
