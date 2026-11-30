@@ -5,6 +5,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
 from .demostracion import CALIFICACIONES, ESTADOS
+from .tributario_demo import DECLARACIONES, DESCARGAS
 
 
 def opciones_filtro(atributo):
@@ -55,3 +56,13 @@ def calificaciones(request):
         "formulario": formulario,
         "registros": registros,
     })
+
+
+@require_safe
+def declaraciones(request):
+    return render(request, "portal/declaraciones.html", {"declaraciones": DECLARACIONES})
+
+
+@require_safe
+def reportes(request):
+    return render(request, "portal/reportes.html", {"descargas": DESCARGAS})

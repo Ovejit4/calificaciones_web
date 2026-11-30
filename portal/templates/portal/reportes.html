@@ -1,0 +1,33 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Reportes y certificados{% endblock %}
+
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-reportes">
+    <header class="page-head">
+      <div>
+        <h1 id="titulo-reportes">Reportes y certificados</h1>
+        <p class="sub">Consulta ejemplos de DJ 1949, DJ 1922 y Certificado 70.</p>
+      </div>
+      <span class="demo-label">Datos ficticios de demostración</span>
+    </header>
+    <h2>Descargas recientes</h2>
+    <div class="table-wrap" role="region" aria-label="Historial ficticio de descargas" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Reporte</th><th scope="col">Período</th><th scope="col">Generado por</th><th scope="col">Fecha</th><th scope="col">Formato</th></tr>
+        </thead>
+        <tbody>
+          {% for descarga in descargas %}
+            <tr>
+              <th scope="row">{{ descarga.documento }}</th>
+              <td>{{ descarga.periodo|stringformat:"d" }}</td>
+              <td>{{ descarga.generada_por }}</td>
+              <td>{{ descarga.fecha|date:"d-m-Y H:i" }}</td>
+              <td>{{ descarga.formato_texto }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

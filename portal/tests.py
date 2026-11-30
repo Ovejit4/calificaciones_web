@@ -4,7 +4,7 @@ from django.urls import reverse
 
 class PortalDemostracionTests(SimpleTestCase):
     def test_navegacion_compartida_y_pagina_activa(self):
-        rutas = ("inicio", "calificaciones", "carga")
+        rutas = ("inicio", "calificaciones", "carga", "declaraciones", "reportes")
         for activa in rutas:
             with self.subTest(activa=activa):
                 respuesta = self.client.get(reverse(activa))
@@ -14,7 +14,7 @@ class PortalDemostracionTests(SimpleTestCase):
                 self.assertContains(respuesta, f'aria-current="page" href="{reverse(activa)}"')
                 for destino in rutas:
                     self.assertContains(respuesta, f'href="{reverse(destino)}"')
-                for pendiente in ("Ingreso y cálculo", "Estado de declaraciones", "Bitácora"):
+                for pendiente in ("Ingreso y cálculo", "Alertas", "Bitácora"):
                     self.assertContains(respuesta, f"<span>{pendiente}</span><small>Pendiente</small>")
 
     def test_inicio_muestra_conteos_de_la_muestra_y_enlace_filtrado(self):
@@ -49,6 +49,16 @@ class PortalDemostracionTests(SimpleTestCase):
         self.assertNotContains(invalida, "FICTICIO")
 
     def test_inicio_y_consulta_solo_admiten_lectura(self):
-        for destino in ("inicio", "calificaciones"):
+        for destino in ("inicio", "calificaciones", "declaraciones", "reportes"):
             with self.subTest(destino=destino):
                 self.assertEqual(self.client.post(reverse(destino)).status_code, 405)
+
+    def test_declaraciones_y_reportes_muestran_su_muestra(self):
+        declaraciones = self.client.get(reverse("declaraciones"))
+        self.assertContains(declaraciones, "Datos ficticios de demostración")
+        self.assertContains(declaraciones, "Corredora Demo C")
+        self.assertContains(declaraciones, "Declarada")
+        reportes = self.client.get(reverse("reportes"))
+        self.assertContains(reportes, "Datos ficticios de demostración")
+        self.assertContains(reportes, "Descargas recientes")
+        self.assertContains(reportes, "Analista Demo")
