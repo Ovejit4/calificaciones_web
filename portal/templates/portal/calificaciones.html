@@ -1,0 +1,60 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Consulta de calificaciones{% endblock %}
+
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-consulta">
+    <header class="page-head">
+      <div>
+        <h1 id="titulo-consulta">Calificaciones tributarias</h1>
+        <p class="sub">Busca y consulta los factores disponibles en la muestra.</p>
+      </div>
+      <span class="demo-label">Datos ficticios de demostración</span>
+    </header>
+
+    <form class="filter-grid" method="get" action="{% url 'calificaciones' %}">
+      {% for campo in formulario %}
+        <div class="filter-label">
+          {{ campo.label_tag }}
+          {{ campo }}
+          {{ campo.errors }}
+        </div>
+      {% endfor %}
+      <div class="actions">
+        <button class="button" type="submit">Buscar</button>
+        <a class="button secondary" href="{% url 'calificaciones' %}">Limpiar filtros</a>
+      </div>
+    </form>
+
+    {% if formulario.errors %}
+      <p class="alert error">Corrige los filtros indicados para realizar la consulta.</p>
+    {% elif registros %}
+      <p class="result-summary">{{ registros|length }} {% if registros|length == 1 %}resultado{% else %}resultados{% endif %}</p>
+      <div class="table-wrap" role="region" aria-label="Calificaciones de demostración" tabindex="0">
+        <table>
+          <thead>
+            <tr><th scope="col">Ejercicio</th><th scope="col">Instrumento</th><th scope="col">Secuencia</th><th scope="col">Mercado</th><th scope="col">Origen</th><th scope="col">Corredora</th><th scope="col">Fuente</th><th scope="col">Factor 8</th><th scope="col">Factor 9</th><th scope="col">Estado</th></tr>
+          </thead>
+          <tbody>
+            {% for registro in registros %}
+              <tr>
+                <td>{{ registro.ejercicio|stringformat:"d" }}</td>
+                <th scope="row">{{ registro.instrumento }}</th>
+                <td>{{ registro.secuencia }}</td>
+                <td>{{ registro.mercado }}</td>
+                <td>{{ registro.origen }}</td>
+                <td>{{ registro.corredora }}</td>
+                <td>{{ registro.fuente }}</td>
+                <td>{{ registro.factor_8|floatformat:"8" }}</td>
+                <td>{{ registro.factor_9|floatformat:"8" }}</td>
+                <td><span class="tag {{ registro.estado_clase }}">{{ registro.estado_texto }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="result-summary">No hay calificaciones de demostración para estos filtros.</p>
+    {% endif %}
+    <p class="muted">Edición y eliminación pendientes.</p>
+  </section>
+{% endblock %}

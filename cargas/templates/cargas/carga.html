@@ -1,20 +1,7 @@
-{% load static %}
-<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NUAM · Carga masiva de calificaciones</title>
-  <link rel="stylesheet" href="{% static 'cargas/carga.css' %}">
-</head>
-<body>
-  <div class="app">
-    <aside class="sidebar">
-      <div class="brand"><span aria-hidden="true">N</span><div>NUAM<small>Calificaciones tributarias</small></div></div>
-      <nav aria-label="Principal"><a class="nav-active" aria-current="page" href="{% url 'carga' %}">Carga masiva CSV</a></nav>
-    </aside>
-    <main class="main">
-      <header class="top">Mantenedor de Calificaciones Tributarias</header>
+{% extends "portal/base.html" %}
+{% block titulo %}Carga masiva de calificaciones{% endblock %}
+
+{% block contenido %}
       <section class="panel" aria-labelledby="titulo-carga">
         <h1 id="titulo-carga">Carga masiva de calificaciones</h1>
         <p class="sub">Selecciona un CSV para revisar sus encabezados y datos. Esta vista previa no guarda calificaciones.</p>
@@ -112,7 +99,4 @@
           </section>
         {% endif %}
       </section>
-    </main>
-  </div>
-</body>
-</html>
+{% endblock %}

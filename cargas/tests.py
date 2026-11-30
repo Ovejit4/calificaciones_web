@@ -13,8 +13,7 @@ class PrevalidacionCSVTests(SimpleTestCase):
             "archivo": SimpleUploadedFile(nombre, contenido, content_type="text/csv"),
         })
 
-    def test_formulario_y_redireccion(self):
-        self.assertRedirects(self.client.get("/"), reverse("carga"))
+    def test_formulario_de_carga(self):
         respuesta = self.client.get(reverse("carga"))
         self.assertContains(respuesta, 'enctype="multipart/form-data"')
         self.assertContains(respuesta, 'name="csrfmiddlewaretoken"')

@@ -6,7 +6,7 @@ La aplicación se desarrollará con Django y sus plantillas. PostgreSQL en Supab
 
 Las credenciales se gestionarán mediante variables de entorno.
 
-## Vista previa local de CSV
+## Recorrido local
 
 En PowerShell, con Django instalado en el entorno virtual del proyecto:
 
@@ -17,7 +17,15 @@ $env:DJANGO_DEBUG = '1'
 .\.venv\Scripts\python.exe -B manage.py runserver
 ```
 
-Abre `http://127.0.0.1:8000/carga/`. Para preparar un entorno nuevo, instala las dependencias de `requirements.txt`. La vista previa funciona localmente sin credenciales ni migraciones.
+Para preparar un entorno nuevo, instala las dependencias de `requirements.txt`. Las pantallas funcionan localmente sin credenciales ni migraciones.
+
+1. Abre `http://127.0.0.1:8000/` para ver el resumen operativo. Sus indicadores de demostración abren la consulta filtrada por estado.
+2. En **Calificaciones** (`/calificaciones/`), combina filtros con **Buscar** y vuelve a la muestra completa con **Limpiar filtros**. Por ejemplo, ejercicio `2025` y mercado `Lima` devuelven el instrumento ficticio `FICTICIO-B`.
+3. En **Carga masiva CSV** (`/carga/`), selecciona un archivo ficticio y usa **Prevalidar archivo**. La vista previa no guarda calificaciones.
+
+Consulta los campos y las acciones de la futura integración en [Integración con Supabase](docs/integracion-supabase.md).
+
+### Comprobar la vista previa de CSV
 
 Guarda este ejemplo ficticio como `ejemplo.csv` en UTF-8 y súbelo. Deben aparecer cuatro encabezados reconocidos y una fila sin errores detectados.
 
