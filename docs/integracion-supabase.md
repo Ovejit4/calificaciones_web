@@ -1,6 +1,6 @@
 # Integración de las pantallas con Supabase
 
-Inicio, Calificaciones, Declaraciones y Reportes usan muestras locales de demostración. Carga ejecuta su prevalidación de CSV en Django. Esta entrega deja para la integración la conexión con Supabase, la autenticación real y el guardado.
+Las pantallas de consulta y vista previa usan muestras locales de demostración. Carga ejecuta su prevalidación de CSV en Django. Quedan pendientes la conexión con Supabase, la autenticación real y el guardado.
 
 | Pantalla | Datos que debe proporcionar la integración | Acciones que debe conectar |
 | --- | --- | --- |
@@ -23,3 +23,16 @@ Inicio, Calificaciones, Declaraciones y Reportes usan muestras locales de demost
 - Mantener el **origen de la calificación** (Corredor o Bolsa) y la **fuente de ingreso** (por ejemplo, archivo CSV o ingreso manual) como datos distintos. La consulta actual muestra ambos y filtra por origen.
 - Acordar el catálogo persistido de estados de calificación y su relación con la vista, que hoy usa `pendiente`, `en-revision` y `declarado`.
 - Mantener pendientes la plantilla oficial y sus campos obligatorios, el formato de fecha, la llave de negocio, los duplicados dentro del lote y la suma de factores **8–19 frente a 8–16**. La muestra y los filtros de la interfaz no fijan esas reglas.
+
+## Usuarios, corredoras y vistas previas operativas
+
+La matriz de Usuarios es una referencia del prototipo. Confirmar los permisos definitivos por rol y ámbito antes de conectar cuentas y registros reales.
+
+| Pantalla | Campos y filtros para conectar | Permisos y acciones pendientes |
+| --- | --- | --- |
+| Usuarios y roles | ID de usuario y de autenticación, nombre, RUT, corredora, rol y estado de la cuenta. Búsqueda por nombre o RUT y filtros por rol y estado. | Reservar la administración de cuentas al rol autorizado. Conectar alta, Guardar rol, Restablecer clave, Desbloquear y Desactivar, y registrar los cambios administrativos en bitácora. Evitar exponer RUT reales en URL o registros de acceso. |
+| Corredoras | ID, código, razón social, RUT, mercado, conteo de calificaciones propias y priorizadas sobre Bolsa. Búsqueda por razón social o RUT y filtro por mercado. | Autorizar la consulta global de administración y restringir las consultas de cada corredora a su ámbito. Verificar el aislamiento y conectar los conteos usando la regla de prioridad acordada. |
+| Ingreso y cálculo | Ejercicio, instrumento, secuencia, mercado, corredora, RUT del inversionista cuando corresponda, 29 montos y factores resultantes. La vista previa permite buscar por instrumento y ejercicio. | Comprobar rol, corredora y permiso de escritura. Conectar el cálculo, revisión y guardado con auditoría. Antes, aclarar la fórmula y el rango de suma **8–19 frente a 8–16**. |
+| Alertas | ID y estado de alerta, calificación vinculada, instrumento, corredora, ejercicios comparados, factor, valores previo y actual y desviación. Filtros por instrumento y corredora. | Aplicar la visibilidad autorizada y reservar la resolución a perfiles habilitados. Confirmar la regla de detección y conectar Validar, Corregir, notificaciones y bitácora. |
+| Bitácora | ID del evento, fecha y hora, actor con ID y nombre, acción, origen, valores anterior y nuevo y referencia al registro. Filtros por Desde y Hasta inclusivos, acción y nombre o ID de usuario. | Dar acceso de lectura y exportación solo a roles y ámbitos autorizados. Conectar los eventos reales y Exportar. La escritura de eventos corresponde a las operaciones auditadas. |
+| Respaldos | ID del respaldo, fecha y hora, tamaño, cifrado, estado y datos de programación disponibles. Filtro por estado. | Reservar las operaciones al rol de administración autorizado. Conectar historial real, programación, Respaldar ahora, Restaurar y Reintentar. Confirmar cómo se obtienen estos datos del proveedor de respaldos. |

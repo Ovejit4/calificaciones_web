@@ -23,6 +23,7 @@ Para preparar un entorno nuevo, instala las dependencias de `requirements.txt`. 
 2. En **Calificaciones** (`/calificaciones/`), combina filtros con **Buscar** y vuelve a la muestra completa con **Limpiar filtros**. Por ejemplo, ejercicio `2025` y mercado `Lima` devuelven el instrumento ficticio `FICTICIO-B`.
 3. En **Carga masiva CSV** (`/carga/`), selecciona un archivo ficticio y usa **Prevalidar archivo**. La vista previa no guarda calificaciones.
 4. En **Estado de declaraciones** (`/declaraciones/`) y **Reportes** (`/reportes/`), revisa la muestra tributaria y navega entre ambas pantallas.
+5. El menú también abre los seis módulos de consulta y vista previa descritos a continuación.
 
 Consulta los campos y las acciones de la futura integración en [Integración con Supabase](docs/integracion-supabase.md).
 
@@ -52,6 +53,21 @@ Con el servidor local iniciado, usa únicamente la muestra ficticia:
 5. En **Carga masiva CSV**, sube el ejemplo anterior y comprueba la vista previa. Sustituye el factor por `invalido` y vuelve a subirlo. El reporte descargado debe identificar la línea 2, columna 4, sin repetir el valor del archivo.
 
 El comando `.\.venv\Scripts\python.exe -B manage.py test` comprueba las rutas y los filtros, las selecciones inválidas y los casos de regresión de Carga.
+
+### Verificar los seis módulos del menú
+
+Abre cada opción desde el menú. El enlace de la pantalla actual debe quedar destacado. Cada vista identifica sus datos como ficticios.
+
+| Ruta | Comprobación con datos ficticios |
+| --- | --- |
+| `/usuarios/` | Busca `angela` para ver **Ángela Demo**. Busca `00000104x` con rol **Corredor** y estado **Bloqueado** para ver **Diego Demo**. Cambia el estado a **Activo** para obtener el mensaje sin resultados. |
+| `/corredoras/` | Busca `00.000.202-X` y filtra por **Lima**. Debe aparecer **COR-DEMO-B**. Cambia el mercado a **Santiago** para verificar el estado sin resultados. |
+| `/calculo/` | Busca **FICTICIO-B** en el ejercicio **2025**. Abre el ejemplo y comprueba que llega hasta **Monto 29** y que cálculo y guardado aparecen pendientes. |
+| `/alertas/` | Busca **FICTICIO-B** y selecciona **Corredora Demo B**. Debe aparecer **AL-DEMO-02**. **Ver ejemplo de ingreso** lleva a Cálculo con el instrumento seleccionado. |
+| `/bitacora/` | Usa **04-04-2026** en ambos extremos, acción **Carga masiva** y usuario **USR-DEMO-02**. Debe aparecer **LOTE-DEMO-01**. Invierte el rango de fechas para comprobar el mensaje de validación. |
+| `/respaldos/` | Filtra por **Falló**. Debe quedar la fila ficticia del **04-04-2026** con **Reintentar** en la columna de acciones pendientes. |
+
+Para comprobar la regresión, repite el recorrido anterior de Declaraciones, Reportes y Carga con el CSV ficticio. Las pruebas de Django cubren además la opción activa del menú y los filtros de los seis módulos nuevos.
 
 ### Decisiones pendientes
 
