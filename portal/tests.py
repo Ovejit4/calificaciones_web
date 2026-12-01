@@ -4,7 +4,7 @@ from django.urls import reverse
 
 class PortalDemostracionTests(SimpleTestCase):
     def test_navegacion_compartida_y_pagina_activa(self):
-        rutas = ("inicio", "calificaciones", "carga")
+        rutas = ("inicio", "calificaciones", "carga", "declaraciones", "reportes")
         for activa in rutas:
             with self.subTest(activa=activa):
                 respuesta = self.client.get(reverse(activa))
@@ -14,7 +14,7 @@ class PortalDemostracionTests(SimpleTestCase):
                 self.assertContains(respuesta, f'aria-current="page" href="{reverse(activa)}"')
                 for destino in rutas:
                     self.assertContains(respuesta, f'href="{reverse(destino)}"')
-                for pendiente in ("Ingreso y cálculo", "Estado de declaraciones", "Bitácora"):
+                for pendiente in ("Ingreso y cálculo", "Alertas", "Bitácora"):
                     self.assertContains(respuesta, f"<span>{pendiente}</span><small>Pendiente</small>")
 
     def test_inicio_muestra_conteos_de_la_muestra_y_enlace_filtrado(self):
@@ -49,6 +49,54 @@ class PortalDemostracionTests(SimpleTestCase):
         self.assertNotContains(invalida, "FICTICIO")
 
     def test_inicio_y_consulta_solo_admiten_lectura(self):
-        for destino in ("inicio", "calificaciones"):
+        for destino in ("inicio", "calificaciones", "declaraciones", "reportes"):
             with self.subTest(destino=destino):
                 self.assertEqual(self.client.post(reverse(destino)).status_code, 405)
+
+    def test_declaraciones_y_reportes_muestran_su_muestra(self):
+        declaraciones = self.client.get(reverse("declaraciones"))
+        self.assertContains(declaraciones, "Datos ficticios de demostración")
+        self.assertContains(declaraciones, "Corredora Demo C")
+        self.assertContains(declaraciones, "Declarada")
+        reportes = self.client.get(reverse("reportes"))
+        self.assertContains(reportes, "Datos ficticios de demostración")
+        self.assertContains(reportes, "Descargas recientes")
+        self.assertContains(reportes, "Analista Demo")
+
+    def test_declaraciones_combina_periodo_y_estado_y_permite_limpiarlos(self):
+        ruta = reverse("declaraciones")
+        respuesta = self.client.get(ruta, {"periodo": "2025", "estado": "en-revision"})
+        self.assertContains(respuesta, "1 declaración")
+        self.assertContains(respuesta, "Corredora Demo B")
+        self.assertNotContains(respuesta, "Corredora Demo C")
+        self.assertContains(respuesta, f'href="{ruta}">Limpiar filtros</a>')
+        self.assertContains(self.client.get(ruta), "5 declaraciones")
+
+    def test_declaraciones_distingue_periodo_vacio_y_filtro_invalido(self):
+        ruta = reverse("declaraciones")
+        vacio = self.client.get(ruta, {"periodo": "2021"})
+        self.assertContains(vacio, "No existen declaraciones de demostración")
+        invalido = self.client.get(ruta, {"estado": "inventado"})
+        self.assertContains(invalido, "Corrige los filtros indicados")
+        self.assertNotContains(invalido, "Corredora Demo C")
+
+    def test_navegacion_entre_declaracion_y_seleccion_de_reporte(self):
+        declaracion = self.client.get(reverse("declaraciones"), {"periodo": "2025", "estado": "en-revision"})
+        ruta = reverse("reportes")
+        self.assertContains(declaracion, f'href="{ruta}?reporte=dj-1922&amp;periodo=2025&amp;formato=excel"')
+        reporte = self.client.get(ruta, {"reporte": "dj-1922", "periodo": "2025", "formato": "excel"})
+        self.assertContains(reporte, "DJ 1922 · 2025 · Excel")
+        self.assertContains(reporte, "La muestra tiene 5 calificaciones")
+        self.assertContains(reporte, 'href="/declaraciones/?periodo=2025"')
+        self.assertContains(reporte, "pendientes de integración")
+
+    def test_reportes_revisa_tipo_periodo_y_formato(self):
+        ruta = reverse("reportes")
+        periodo_vacio = self.client.get(ruta, {"reporte": "dj-1949", "periodo": "2021", "formato": "pdf"})
+        self.assertContains(periodo_vacio, "DJ 1949 · 2021 · PDF")
+        self.assertContains(periodo_vacio, "No existen registros tributarios consolidados de demostración")
+        tipo_sin_datos = self.client.get(ruta, {"reporte": "certificado-70", "periodo": "2024", "formato": "pdf"})
+        self.assertContains(tipo_sin_datos, "No existen registros tributarios consolidados de demostración")
+        invalido = self.client.get(ruta, {"reporte": "dj-1949", "periodo": "2025", "formato": "zip"})
+        self.assertContains(invalido, "Corrige la selección de reporte, período o formato")
+        self.assertIsNone(invalido.context["seleccion"])

@@ -22,6 +22,7 @@ Para preparar un entorno nuevo, instala las dependencias de `requirements.txt`. 
 1. Abre `http://127.0.0.1:8000/` para ver el resumen operativo. Sus indicadores de demostración abren la consulta filtrada por estado.
 2. En **Calificaciones** (`/calificaciones/`), combina filtros con **Buscar** y vuelve a la muestra completa con **Limpiar filtros**. Por ejemplo, ejercicio `2025` y mercado `Lima` devuelven el instrumento ficticio `FICTICIO-B`.
 3. En **Carga masiva CSV** (`/carga/`), selecciona un archivo ficticio y usa **Prevalidar archivo**. La vista previa no guarda calificaciones.
+4. En **Estado de declaraciones** (`/declaraciones/`) y **Reportes** (`/reportes/`), revisa la muestra tributaria y navega entre ambas pantallas.
 
 Consulta los campos y las acciones de la futura integración en [Integración con Supabase](docs/integracion-supabase.md).
 
@@ -39,6 +40,18 @@ Duplica `Ejercicio`, añade una columna sin nombre o cambia `Factor 8` por `Camp
 Vuelve al ejemplo original. Cambia `0.25000000` por `invalido` para ver un error en la línea 2, columna 4. Prueba también con `1.01`, `0.123456789` o una fila con un separador de más. Para probar decimales con coma en un CSV separado por coma, escribe el valor entre comillas dobles, por ejemplo `"0,25"`.
 
 El reporte descargable contiene ubicaciones y motivos del rechazo. La revisión admite hasta 100 columnas, recorre todas las filas que se pueden leer, muestra hasta 10 y detalla hasta 100 errores. Los campos vacíos se dejan pendientes de las reglas de obligatoriedad.
+
+### Verificar Declaraciones, Reportes y Carga
+
+Con el servidor local iniciado, usa únicamente la muestra ficticia:
+
+1. En **Estado de declaraciones**, selecciona período **2025** y estado **En revisión**. Debe aparecer una fila, **DJ 1922 · Corredora Demo B**.
+2. En esa fila, abre **Revisar reporte**. Reportes debe conservar **DJ 1922** y **2025**, seleccionar **Excel** y mostrar **5 calificaciones**. En el enlace de vuelta, Declaraciones debe mostrar las **3 filas** de 2025.
+3. En Declaraciones, filtra por **2021** para ver el aviso de período sin registros de demostración. **Limpiar filtros** debe recuperar las **5 filas**.
+4. En Reportes, selecciona **Certificado 70**, **2025** y **PDF**, y pulsa **Revisar selección**. Debe haber **3 calificaciones**. Cambia solo el período a **2021** y comprueba el aviso de selección sin datos. El historial sigue siendo ficticio.
+5. En **Carga masiva CSV**, sube el ejemplo anterior y comprueba la vista previa. Sustituye el factor por `invalido` y vuelve a subirlo. El reporte descargado debe identificar la línea 2, columna 4, sin repetir el valor del archivo.
+
+El comando `.\.venv\Scripts\python.exe -B manage.py test` comprueba las rutas y los filtros, las selecciones inválidas y los casos de regresión de Carga.
 
 ### Decisiones pendientes
 
