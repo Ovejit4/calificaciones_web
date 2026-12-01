@@ -1,0 +1,27 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Bitácora de auditoría{% endblock %}
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-bitacora">
+    <header class="page-head">
+      <div><h1 id="titulo-bitacora">Bitácora de auditoría</h1><p class="sub">Consulta ejemplos de eventos de solo lectura.</p></div>
+      <span class="demo-label">Datos ficticios de demostración</span>
+    </header>
+    {% include "portal/filtros_modulo.html" with ruta_filtros="bitacora" boton_filtros="Filtrar" %}
+    {% if registros %}
+      <div class="table-wrap" role="region" aria-label="Eventos de demostración" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Origen</th><th scope="col">Valor anterior</th><th scope="col">Valor nuevo</th><th scope="col">Registro</th></tr></thead>
+          <tbody>{% for evento in registros %}
+            <tr>
+              <td>{{ evento.fecha|date:"d-m-Y H:i" }}</td><td>{{ evento.usuario }} · {{ evento.usuario_id }}</td>
+              <th scope="row">{{ evento.accion }}</th><td>{{ evento.origen }}</td><td>{{ evento.anterior }}</td><td>{{ evento.nuevo }}</td><td>{{ evento.registro }}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    {% elif not formulario.errors %}
+      <p class="result-summary">No hay eventos de demostración para estos filtros.</p>
+    {% endif %}
+    <p class="muted">La consulta de eventos reales y la acción Exportar requieren integración.</p>
+  </section>
+{% endblock %}

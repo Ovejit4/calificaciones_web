@@ -1,0 +1,55 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Reportes y certificados{% endblock %}
+
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-reportes">
+    <header class="page-head">
+      <div>
+        <h1 id="titulo-reportes">Reportes y certificados</h1>
+        <p class="sub">Consulta ejemplos de DJ 1949, DJ 1922 y Certificado 70.</p>
+      </div>
+      <span class="demo-label">Datos ficticios de demostración</span>
+    </header>
+    <form class="filter-grid" method="get" action="{% url 'reportes' %}">
+      {% for campo in formulario %}
+        <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+      {% endfor %}
+      <div class="actions">
+        <button class="button" type="submit">Revisar selección</button>
+        {% if formulario.is_bound %}<a class="button secondary" href="{% url 'reportes' %}">Limpiar selección</a>{% endif %}
+      </div>
+    </form>
+    {% if formulario.errors %}
+      <p class="alert error">Corrige la selección de reporte, período o formato.</p>
+    {% elif seleccion %}
+      <h2>Selección de demostración</h2>
+      <p>{{ seleccion.documento }} · {{ seleccion.periodo }} · {{ seleccion.formato }}</p>
+      {% if seleccion.cantidad %}
+        <p class="alert success">La muestra tiene {{ seleccion.cantidad }} calificaciones asociadas a este tipo y período.</p>
+      {% else %}
+        <p class="alert review">No existen registros tributarios consolidados de demostración para la selección.</p>
+      {% endif %}
+      <p><a href="{% url 'declaraciones' %}?periodo={{ seleccion.periodo }}">Ver declaraciones del período {{ seleccion.periodo }}</a></p>
+    {% endif %}
+    <p class="muted">Exportación, consulta por RUT de inversionista y descarga de archivos del historial pendientes de integración. También queda pendiente confirmar los formatos habilitados para cada reporte.</p>
+    <h2>Descargas recientes</h2>
+    <div class="table-wrap" role="region" aria-label="Historial ficticio de descargas" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Reporte</th><th scope="col">Período</th><th scope="col">Generado por</th><th scope="col">Fecha</th><th scope="col">Formato</th></tr>
+        </thead>
+        <tbody>
+          {% for descarga in descargas %}
+            <tr>
+              <th scope="row">{{ descarga.documento }}</th>
+              <td>{{ descarga.periodo|stringformat:"d" }}</td>
+              <td>{{ descarga.generada_por }}</td>
+              <td>{{ descarga.fecha|date:"d-m-Y H:i" }}</td>
+              <td>{{ descarga.formato_texto }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
