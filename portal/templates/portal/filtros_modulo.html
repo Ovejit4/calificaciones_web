@@ -1,0 +1,10 @@
+<form class="filter-grid" method="get" action="{% url ruta_filtros %}">
+  {% for campo in formulario %}
+    <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+  {% endfor %}
+  <div class="actions">
+    <button class="button" type="submit">{{ boton_filtros|default:"Buscar" }}</button>
+    <a class="button secondary" href="{% url ruta_filtros %}">Limpiar filtros</a>
+  </div>
+</form>
+{% if formulario.errors %}<p class="alert error">Revisa los filtros indicados.</p>{% endif %}

@@ -1,0 +1,34 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Ingreso y cálculo{% endblock %}
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-calculo">
+    <header class="page-head">
+      <div><h1 id="titulo-calculo">Ingreso manual y cálculo de factores</h1><p class="sub">Consulta ejemplos de los datos de ingreso y sus 29 montos.</p></div>
+      <span class="demo-label">Datos ficticios de demostración</span>
+    </header>
+    {% include "portal/filtros_modulo.html" with ruta_filtros="calculo" %}
+    {% for ingreso in registros %}
+      <details class="summary"{% if forloop.first %} open{% endif %}>
+        <summary>{{ ingreso.instrumento }} · {{ ingreso.ejercicio }}</summary>
+        <dl class="filter-grid">
+          <div><dt>Ejercicio</dt><dd>{{ ingreso.ejercicio }}</dd></div>
+          <div><dt>Instrumento</dt><dd>{{ ingreso.instrumento }}</dd></div>
+          <div><dt>Secuencia</dt><dd>{{ ingreso.secuencia }}</dd></div>
+          <div><dt>Mercado</dt><dd>{{ ingreso.mercado }}</dd></div>
+          <div><dt>RUT inversionista ficticio</dt><dd>{{ ingreso.inversionista }}</dd></div>
+          <div><dt>Corredora</dt><dd>{{ ingreso.corredora }}</dd></div>
+        </dl>
+        <h2>Montos de ejemplo</h2>
+        <dl class="filter-grid">
+          {% for monto in ingreso.montos %}
+            <div><dt>Monto {{ forloop.counter }}</dt><dd>{{ monto }}</dd></div>
+          {% endfor %}
+        </dl>
+      </details>
+    {% empty %}
+      {% if not formulario.errors %}<p class="result-summary">No hay ejemplos de ingreso para estos filtros.</p>{% endif %}
+    {% endfor %}
+    <h2>Factores y guardado</h2>
+    <p class="alert review">Calcular factores y guardar la calificación están pendientes. La fórmula y el rango de la suma se definirán al aclarar 8–19 frente a 8–16.</p>
+  </section>
+{% endblock %}

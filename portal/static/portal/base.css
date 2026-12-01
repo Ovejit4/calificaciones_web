@@ -203,7 +203,8 @@
   font-weight: 600;
 }
 
-.filter-label select {
+.filter-label select,
+.filter-label input {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.65rem 0.8rem;
@@ -216,6 +217,7 @@
 }
 
 .filter-label select:focus-visible,
+.filter-label input:focus-visible,
 .action-card:focus-visible,
 .metric a:focus-visible,
 .side-links .nav-item:focus-visible {
