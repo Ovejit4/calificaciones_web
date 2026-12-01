@@ -1,0 +1,118 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NUAM · Carga masiva de calificaciones</title>
+  <link rel="stylesheet" href="{% static 'cargas/carga.css' %}">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span aria-hidden="true">N</span><div>NUAM<small>Calificaciones tributarias</small></div></div>
+      <nav aria-label="Principal"><a class="nav-active" aria-current="page" href="{% url 'carga' %}">Carga masiva CSV</a></nav>
+    </aside>
+    <main class="main">
+      <header class="top">Mantenedor de Calificaciones Tributarias</header>
+      <section class="panel" aria-labelledby="titulo-carga">
+        <h1 id="titulo-carga">Carga masiva de calificaciones</h1>
+        <p class="sub">Selecciona un CSV para revisar sus encabezados y datos. Esta vista previa no guarda calificaciones.</p>
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="drop">
+            <label for="archivo"><strong>Archivo de carga</strong></label>
+            <input id="archivo" name="archivo" type="file" accept=".csv,text/csv" required aria-describedby="formato-archivo">
+            <p class="muted" id="formato-archivo">CSV en UTF-8, hasta 1 MiB. Separado por coma o punto y coma.</p>
+          </div>
+          <div class="actions">
+            <button class="button" type="submit">Prevalidar archivo</button>
+            {% if resultado %}<a class="button secondary" href="{% url 'carga' %}">Revisar otro archivo</a>{% endif %}
+          </div>
+        </form>
+        <details class="summary">
+          <summary>Consultar campos de referencia</summary>
+          <p class="muted">Se usa un esquema provisional basado en el diccionario de carga. La obligatoriedad de las columnas está pendiente.</p>
+          <p>{{ campos|join:", " }}</p>
+        </details>
+
+        {% if resultado %}
+          <section aria-labelledby="titulo-resultado">
+            <h2 id="titulo-resultado">Resultado de la prevalidación</h2>
+            {% if resultado.error_archivo %}
+              <p class="alert error">{{ resultado.error_archivo }}</p>
+            {% elif resultado.filas_con_errores %}
+              <p class="alert error">Corrige los errores de las filas señaladas y vuelve a revisar el archivo.</p>
+            {% elif resultado.tiene_errores %}
+              <p class="alert error">Corrige los encabezados señalados y vuelve a revisar el archivo.</p>
+            {% else %}
+              <p class="alert success">Los encabezados presentes coinciden con los campos de referencia. La revisión de datos no detectó errores.</p>
+            {% endif %}
+            {% if resultado.columnas %}
+              <div class="table-wrap" role="region" aria-label="Resultado por columna" tabindex="0">
+                <table>
+                  <thead><tr><th scope="col">Columna</th><th scope="col">Encabezado recibido</th><th scope="col">Campo de referencia</th><th scope="col">Validación</th></tr></thead>
+                  <tbody>
+                    {% for columna in resultado.columnas %}
+                      <tr>
+                        <th scope="row">{{ forloop.counter }}</th>
+                        <td>{{ columna.etiqueta|truncatechars:80|default:"—" }}</td>
+                        <td>{{ columna.campo|default:"—" }}</td>
+                        <td>{% if columna.error %}<span class="tag error">{{ columna.error }}</span>{% else %}<span class="tag success">Reconocido</span>{% endif %}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% endif %}
+            {% if resultado.filas %}
+              <h3>Vista previa de los datos</h3>
+              <p class="muted">Filas revisadas: {{ resultado.filas_revisadas }}. Filas con errores: {{ resultado.filas_con_errores }}. Se muestran hasta las primeras 10.</p>
+              <div class="table-wrap" role="region" aria-label="Vista previa de los datos" tabindex="0">
+                <table>
+                  <thead>
+                    <tr><th scope="col">Línea CSV</th>
+                      {% for columna in resultado.columnas %}<th scope="col">{{ columna.campo }}</th>{% endfor %}
+                      <th scope="col">Validación</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for fila in resultado.filas %}
+                      <tr><th scope="row">{{ fila.linea }}</th>
+                        {% for valor in fila.valores %}<td>{{ valor|truncatechars:80|default:"—" }}</td>{% endfor %}
+                        <td>{% if fila.tiene_errores %}<span class="tag error">Con errores</span>{% else %}<span class="tag success">Sin errores detectados</span>{% endif %}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% endif %}
+            {% if resultado.errores_filas %}
+              <h3>Errores por fila y columna</h3>
+              <p class="muted">Errores detectados: {{ resultado.cantidad_errores_filas }}. Se detallan hasta los primeros 100.</p>
+              <div class="table-wrap" role="region" aria-label="Errores por fila y columna" tabindex="0">
+                <table>
+                  <thead><tr><th scope="col">Línea CSV</th><th scope="col">Columna</th><th scope="col">Error</th></tr></thead>
+                  <tbody>
+                    {% for error in resultado.errores_filas %}
+                      <tr>
+                        <th scope="row">{{ error.linea }}</th>
+                        <td>{% if error.columna %}{{ error.columna }} · {{ error.campo }}{% else %}—{% endif %}</td>
+                        <td>{{ error.mensaje }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% endif %}
+            {% if resultado.tiene_errores %}
+              <div class="actions">
+                <a class="button secondary" href="{{ resultado.enlace_reporte }}" download="reporte-prevalidacion.txt">Descargar reporte de errores</a>
+              </div>
+            {% endif %}
+          </section>
+        {% endif %}
+      </section>
+    </main>
+  </div>
+</body>
+</html>
