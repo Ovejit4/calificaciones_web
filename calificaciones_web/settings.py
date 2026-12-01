@@ -13,7 +13,7 @@ ALLOWED_HOSTS = [
 
 ROOT_URLCONF = "calificaciones_web.urls"
 WSGI_APPLICATION = "calificaciones_web.wsgi.application"
-INSTALLED_APPS = ["django.contrib.staticfiles", "cargas"]
+INSTALLED_APPS = ["django.contrib.staticfiles", "cargas", "portal"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -22,6 +22,7 @@ MIDDLEWARE = [
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "APP_DIRS": True,
+    "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},
 }]
 
 DATABASES = {
