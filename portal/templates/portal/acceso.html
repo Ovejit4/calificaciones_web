@@ -18,30 +18,44 @@
         </div>
       </header>
 
-      <p class="acceso-demo" role="status">Pantalla de demostración. La autenticación real está pendiente de implementación.</p>
-
       <h1 id="acceso-titulo">Ingresa a tu cuenta</h1>
-      <p class="acceso-policy">Tu sesión se cierra tras 15 minutos sin actividad como política prevista.</p>
+      <p class="acceso-policy">Tu sesión se cierra tras 15 minutos sin actividad.</p>
 
-      <div class="acceso-alert" aria-label="Ejemplo de mensaje de error">
-        <p class="acceso-alert-label">Ejemplo</p>
-        <p>Credenciales inválidas</p>
-      </div>
+      {% if request.GET.error %}
+        <div class="acceso-alert" role="alert">
+          <p>Credenciales inválidas</p>
+        </div>
+      {% endif %}
 
-      <div class="acceso-field">
-        <label class="acceso-label" for="rut">RUT</label>
-        <input class="acceso-input" id="rut" name="rut" type="text" autocomplete="username" inputmode="text" disabled value="" aria-disabled="true">
-      </div>
+      <form method="post" action="{% url 'ingresar' %}">
+        {% csrf_token %}
 
-      <div class="acceso-field">
-        <label class="acceso-label" for="contrasena">Contraseña</label>
-        <input class="acceso-input" id="contrasena" name="contrasena" type="password" autocomplete="current-password" disabled value="" aria-disabled="true">
-      </div>
+        <div class="acceso-field">
+          <label class="acceso-label" for="rol">Rol</label>
+          <select class="acceso-input" id="rol" name="rol" required style="width: 100%;">
+            <option value="">Selecciona tu rol</option>
+            <option value="ADMIN">Administrador</option>
+            <option value="ANALISTA">Analista</option>
+            <option value="CORREDOR">Corredor</option>
+            <option value="AUDITOR">Auditor</option>
+          </select>
+        </div>
 
-      <div class="acceso-actions">
-        <button class="acceso-button" type="button" disabled aria-disabled="true">Ingresar</button>
-        <a class="acceso-button acceso-button-secondary" href="{% url 'inicio' %}">Ver demostración</a>
-      </div>
+        <div class="acceso-field">
+          <label class="acceso-label" for="correo">Correo</label>
+          <input class="acceso-input" id="correo" name="correo" type="email" autocomplete="username" placeholder="nombre@correo.cl" required>
+        </div>
+
+        <div class="acceso-field">
+          <label class="acceso-label" for="contrasena">Contraseña</label>
+          <input class="acceso-input" id="contrasena" name="contrasena" type="password" autocomplete="current-password" required>
+        </div>
+
+        <div class="acceso-actions">
+          <button class="acceso-button" type="submit">Ingresar</button>
+          <a class="acceso-button acceso-button-secondary" href="{% url 'inicio' %}">Ver demostración</a>
+        </div>
+      </form>
     </section>
   </main>
 </body>

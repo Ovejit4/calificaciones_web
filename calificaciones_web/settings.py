@@ -13,7 +13,7 @@ ALLOWED_HOSTS = [
 
 ROOT_URLCONF = "calificaciones_web.urls"
 WSGI_APPLICATION = "calificaciones_web.wsgi.application"
-INSTALLED_APPS = ["django.contrib.staticfiles", "cargas", "portal"]
+INSTALLED_APPS = ["django.contrib.staticfiles", "cargas", "portal", "calificaciones"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -46,3 +46,7 @@ LANGUAGE_CODE = "es-cl"
 TIME_ZONE = "America/Santiago"
 STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+MIDDLEWARE.insert(1, "django.contrib.sessions.middleware.SessionMiddleware")
+SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
+SESSION_COOKIE_AGE = 900  # 15 minutos
+SESSION_SAVE_EVERY_REQUEST = True  # el tiempo se reinicia con cada visita

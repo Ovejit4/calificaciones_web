@@ -19,3 +19,7 @@ urlpatterns = [
     path("bitacora/", operacion.bitacora, name="bitacora"),
     path("respaldos/", operacion.respaldos, name="respaldos"),
 ]
+from django.urls import path
+from calificaciones.acceso import ingresar
+
+urlpatterns += [path("ingresar/", ingresar, name="ingresar")]
