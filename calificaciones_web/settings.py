@@ -89,9 +89,24 @@ EMAIL_TIMEOUT = 10
 if DEBUG and not EMAIL_HOST:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+# Log de la aplicación (informe 6.3 y 6.4: "log de errores sin datos sensibles").
+# Todo sale por consola; en Vercel queda en Runtime Logs del proyecto.
+# Regla: los mensajes usan IDs (usuario_id, archivo_id), nunca contraseñas,
+# correos, RUT ni valores tributarios.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"consola": {"class": "logging.StreamHandler"}},
-    "loggers": {"calificaciones": {"handlers": ["consola"], "level": "INFO"}},
+    "formatters": {
+        "simple": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {"consola": {"class": "logging.StreamHandler", "formatter": "simple"}},
+    "loggers": {
+        "calificaciones": {"handlers": ["consola"], "level": "INFO", "propagate": False},
+        "cargas": {"handlers": ["consola"], "level": "INFO", "propagate": False},
+        "portal": {"handlers": ["consola"], "level": "INFO", "propagate": False},
+        # Errores 500 y fallos de seguridad de Django (CSRF, host no permitido),
+        # que con DEBUG=False Django no muestra por consola si no se configuran.
+        "django.request": {"handlers": ["consola"], "level": "ERROR", "propagate": False},
+        "django.security": {"handlers": ["consola"], "level": "WARNING", "propagate": False},
+    },
 }
