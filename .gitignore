@@ -17,3 +17,6 @@ db.sqlite3-journal
 
 # Vercel
 .vercel/
+
+# Archivos de carga guardados localmente (DEBUG sin Supabase)
+almacenamiento_local/

@@ -4,7 +4,21 @@
 {% block contenido %}
       <section class="panel" aria-labelledby="titulo-carga">
         <h1 id="titulo-carga">Carga masiva de calificaciones</h1>
-        <p class="sub">Selecciona un CSV para revisar sus encabezados y datos. Esta vista previa no guarda calificaciones.</p>
+        <p class="sub">Selecciona un CSV para revisar sus encabezados y datos. La prevalidación no guarda calificaciones: la importación ocurre solo al confirmar la carga.</p>
+        <p class="muted">Las calificaciones se cargan para tu corredora{% if request.usuario.corredora %} ({{ request.usuario.corredora }}){% endif %} con origen Corredor. Si alguna fila tiene errores no se importa ninguna.</p>
+        {% if aviso_error %}<p class="alert error" role="alert">{{ aviso_error }}</p>{% endif %}
+        {% if importacion %}
+          <section aria-labelledby="titulo-importacion">
+            <h2 id="titulo-importacion">Resultado de la carga</h2>
+            {% if importacion.completado %}
+              <p class="alert success" role="status">Carga completada. Altas: {{ importacion.altas }}. Actualizaciones: {{ importacion.actualizaciones }}.</p>
+              <div class="actions"><a class="button secondary" href="{% url 'calificaciones' %}">Ver calificaciones</a></div>
+            {% else %}
+              <p class="alert error" role="alert">{{ importacion.mensaje }}</p>
+              {% include "cargas/_errores_lote.html" with analisis=importacion.analisis %}
+            {% endif %}
+          </section>
+        {% endif %}
         <form method="post" enctype="multipart/form-data">
           {% csrf_token %}
           <div class="drop">
@@ -20,6 +34,7 @@
         <details class="summary">
           <summary>Consultar campos de referencia</summary>
           <p class="muted">Se usa un esquema provisional basado en el diccionario de carga. La obligatoriedad de las columnas está pendiente.</p>
+          <p class="muted">Para importar son obligatorias: {{ obligatorias|join:", " }}. Fecha, Número de dividendo, Tipo sociedad y Valor histórico se validan, pero aún no se guardan.</p>
           <p>{{ campos|join:", " }}</p>
         </details>
 
@@ -95,6 +110,22 @@
               <div class="actions">
                 <a class="button secondary" href="{{ resultado.enlace_reporte }}" download="reporte-prevalidacion.txt">Descargar reporte de errores</a>
               </div>
+            {% endif %}
+            {% if analisis %}
+              <h3>Revisión para importar</h3>
+              {% if analisis.tiene_errores %}
+                <p class="alert error">El lote no se puede importar. Corrige los errores y vuelve a subir el archivo.</p>
+                {% include "cargas/_errores_lote.html" %}
+              {% else %}
+                <p class="muted">Filas a importar: altas {{ analisis.altas }}, actualizaciones {{ analisis.actualizaciones }}.</p>
+                {% if archivo_pendiente %}
+                  <form method="post" action="{% url 'carga_confirmar' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="archivo_id" value="{{ archivo_pendiente.pk }}">
+                    <div class="actions"><button class="button" type="submit">Confirmar carga</button></div>
+                  </form>
+                {% endif %}
+              {% endif %}
             {% endif %}
           </section>
         {% endif %}

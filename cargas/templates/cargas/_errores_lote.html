@@ -1,0 +1,23 @@
+{% if analisis.error_general %}<p class="alert error">{{ analisis.error_general }}</p>{% endif %}
+{% if analisis.errores %}
+  <p class="muted">Errores detectados: {{ analisis.cantidad_errores }}. Se detallan hasta los primeros 100.</p>
+  <div class="table-wrap" role="region" aria-label="Errores del lote" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Línea CSV</th><th scope="col">Columna</th><th scope="col">Error</th></tr></thead>
+      <tbody>
+        {% for error in analisis.errores %}
+          <tr>
+            <th scope="row">{{ error.linea }}</th>
+            <td>{% if error.columna %}{{ error.columna }} · {{ error.campo }}{% else %}—{% endif %}</td>
+            <td>{{ error.mensaje }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% if analisis.tiene_errores %}
+  <div class="actions">
+    <a class="button secondary" href="{{ analisis.enlace_reporte }}" download="reporte-errores-carga.txt">Descargar reporte de errores del lote</a>
+  </div>
+{% endif %}

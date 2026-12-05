@@ -10,7 +10,7 @@ from .sesion_pruebas import crear_usuario, iniciar_sesion
 
 # Acciones del mantenedor: tienen permiso propio pero no son pantallas del menú
 # (editar y eliminar además requieren un id). Se prueban en tests_mantenedor.
-ACCIONES_MANTENEDOR = {"calificacion_nueva", "calificacion_editar", "calificacion_eliminar"}
+ACCIONES_MANTENEDOR = {"calificacion_nueva", "calificacion_editar", "calificacion_eliminar", "carga_confirmar"}
 PANTALLAS = tuple(pagina for pagina in PERMISOS if pagina not in ACCIONES_MANTENEDOR)
 
 
@@ -80,7 +80,7 @@ class PermisosPorRolTests(TestCase):
         esperado = {
             "ADMIN": set(PANTALLAS),
             "ANALISTA": {"inicio", "calificaciones", "declaraciones", "calculo", "carga", "alertas", "reportes"},
-            "CORREDOR": {"inicio", "calificaciones", "declaraciones"},
+            "CORREDOR": {"inicio", "calificaciones", "declaraciones", "carga"},
             "AUDITOR": {"inicio", "calificaciones", "declaraciones", "reportes", "bitacora"},
         }
         for rol, pantallas in esperado.items():

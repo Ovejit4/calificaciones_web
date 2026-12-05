@@ -32,7 +32,9 @@ PERMISOS = {
     "calificacion_eliminar": ESCRITURA_CALIFICACIONES,
     "declaraciones": TODOS,
     "calculo": {"ADMIN", "ANALISTA"},
-    "carga": {"ADMIN", "ANALISTA"},
+    # Carga masiva CSV: el Corredor también carga su archivo (HU-04, RF-32).
+    "carga": {"ADMIN", "ANALISTA", "CORREDOR"},
+    "carga_confirmar": {"ADMIN", "ANALISTA", "CORREDOR"},
     "alertas": {"ADMIN", "ANALISTA"},
     "reportes": {"ADMIN", "ANALISTA", "AUDITOR"},
     "bitacora": {"ADMIN", "AUDITOR"},

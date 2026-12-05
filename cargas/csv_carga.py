@@ -7,6 +7,10 @@ from io import StringIO
 from pathlib import PurePath
 from urllib.parse import quote
 
+from django.core.exceptions import ValidationError
+
+from calificaciones.validadores import normalizar_rut
+
 
 CAMPOS_REFERENCIA = (
     "Ejercicio",
@@ -17,6 +21,7 @@ CAMPOS_REFERENCIA = (
     "Número de dividendo",
     "Tipo sociedad",
     "Valor histórico",
+    "RUT inversionista",
     *(f"Factor {numero}" for numero in range(8, 38)),
 )
 LIMITE_BYTES = 1024 * 1024
@@ -127,6 +132,11 @@ def error_de_campo(campo, valor):
         return "Se espera A o C."
     if campo in {"Secuencia", "Número de dividendo"} and not ENTERO_CORTO.fullmatch(valor):
         return "Se esperan hasta diez dígitos."
+    if campo == "RUT inversionista":
+        try:
+            normalizar_rut(valor)
+        except ValidationError:
+            return "RUT inválido."
     if campo == "Valor histórico" or campo.startswith("Factor "):
         numero = DECIMAL.fullmatch(valor)
         if not numero:
