@@ -1,32 +1,99 @@
+from dataclasses import dataclass
+from datetime import datetime
+
 from django import forms
+from django.db.models import Count, Max, Q
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
 from calificaciones.forms import ESTADOS_CALIFICACION
+from calificaciones.models import ReporteTributario
 from calificaciones.permisos import olvidar_sesion_iniciada, sesion_expirada, usuario_vigente
-from calificaciones.vistas_mantenedor import conteos_por_estado
+from calificaciones.vistas_mantenedor import calificaciones_visibles, conteos_por_estado
 
-from .tributario_demo import DECLARACIONES, DESCARGAS, DOCUMENTOS, ESTADOS_DECLARACION, FORMATOS, PERIODOS
+# Mientras no exista un modelo de declaración, cada ejercicio con
+# calificaciones de una corredora genera una fila por tipo de declaración.
+TIPOS_DECLARACION = ReporteTributario.TIPOS
+ESTADOS_DECLARACION = {
+    "pendiente": ("Pendiente", ""),
+    "en-revision": ("En revisión", "review"),
+    "declarada": ("Declarada", "success"),
+}
+
+
+@dataclass(frozen=True)
+class Declaracion:
+    tipo: str
+    documento: str
+    periodo: int
+    corredora: str
+    cantidad: int
+    estado: str
+    actualizada: datetime
+
+    @property
+    def estado_texto(self):
+        return ESTADOS_DECLARACION[self.estado][0]
+
+    @property
+    def estado_clase(self):
+        return ESTADOS_DECLARACION[self.estado][1]
+
+
+def estado_declaracion(pendientes, en_revision, declaradas, cantidad):
+    """Estado derivado de sus calificaciones (RF-42).
+
+    Pendiente si alguna está PENDIENTE; si no, En revisión si alguna está
+    EN_REVISION; Declarada si todas están DECLARADO. Un estado distinto de
+    los tres (por ejemplo heredado de una carga) cuenta como Pendiente.
+    """
+    if pendientes:
+        return "pendiente"
+    if en_revision:
+        return "en-revision"
+    if declaradas == cantidad:
+        return "declarada"
+    return "pendiente"
+
+
+def declaraciones_visibles(usuario):
+    """Declaraciones derivadas de las calificaciones visibles (RF-41, RF-42)."""
+    grupos = (
+        calificaciones_visibles(usuario)
+        .values("ejercicio", "corredora_id", "corredora__razon_social")
+        .annotate(
+            cantidad=Count("pk"),
+            pendientes=Count("pk", filter=Q(estado="PENDIENTE")),
+            en_revision=Count("pk", filter=Q(estado="EN_REVISION")),
+            declaradas=Count("pk", filter=Q(estado="DECLARADO")),
+            actualizada=Max("actualizado_en"),
+        )
+        .order_by("-ejercicio", "corredora__razon_social", "corredora_id")
+    )
+    declaraciones = []
+    for grupo in grupos:
+        estado = estado_declaracion(
+            grupo["pendientes"], grupo["en_revision"], grupo["declaradas"], grupo["cantidad"],
+        )
+        for tipo, documento in TIPOS_DECLARACION:
+            declaraciones.append(Declaracion(
+                tipo=tipo, documento=documento, periodo=grupo["ejercicio"],
+                corredora=grupo["corredora__razon_social"], cantidad=grupo["cantidad"],
+                estado=estado, actualizada=grupo["actualizada"],
+            ))
+    return declaraciones
 
 
 class FiltrosDeclaraciones(forms.Form):
-    periodo = forms.ChoiceField(
-        label="Período", required=False, choices=[("", "Todos"), *((valor, valor) for valor in PERIODOS)],
-    )
+    periodo = forms.ChoiceField(label="Período", required=False)
     estado = forms.ChoiceField(
         label="Estado", required=False,
         choices=[("", "Todos"), *((clave, texto) for clave, (texto, _) in ESTADOS_DECLARACION.items())],
     )
 
-
-class SeleccionReporte(forms.Form):
-    reporte = forms.ChoiceField(label="Reporte", choices=DOCUMENTOS.items(), initial="dj-1949")
-    periodo = forms.ChoiceField(
-        label="Período anual", choices=[(valor, valor) for valor in PERIODOS], initial=PERIODOS[0],
-    )
-    formato = forms.ChoiceField(
-        label="Formato", choices=[("excel", "Excel (formato SII)"), ("pdf", "PDF")], initial="excel",
-    )
+    def __init__(self, datos, periodos):
+        super().__init__(datos)
+        self.fields["periodo"].choices = [("", "Todos")] + [(str(valor), str(valor)) for valor in periodos]
 
 
 @require_safe
@@ -60,40 +127,19 @@ def inicio(request):
 
 @require_safe
 def declaraciones(request):
-    formulario = FiltrosDeclaraciones(request.GET)
+    todas = declaraciones_visibles(request.usuario)
+    periodos = sorted({declaracion.periodo for declaracion in todas}, reverse=True)
+    formulario = FiltrosDeclaraciones(request.GET, periodos)
     registros = []
     if formulario.is_valid():
         periodo = formulario.cleaned_data["periodo"]
         estado = formulario.cleaned_data["estado"]
         registros = [
-            declaracion for declaracion in DECLARACIONES
+            declaracion for declaracion in todas
             if (not periodo or str(declaracion.periodo) == periodo)
             and (not estado or declaracion.estado == estado)
         ]
     return render(request, "portal/declaraciones.html", {
         "formulario": formulario,
         "declaraciones": registros,
-    })
-
-
-@require_safe
-def reportes(request):
-    formulario = SeleccionReporte(request.GET or None)
-    seleccion = None
-    if formulario.is_valid():
-        campos = formulario.cleaned_data
-        cantidad = sum(
-            declaracion.cantidad for declaracion in DECLARACIONES
-            if declaracion.tipo == campos["reporte"] and str(declaracion.periodo) == campos["periodo"]
-        )
-        seleccion = {
-            "documento": DOCUMENTOS[campos["reporte"]],
-            "periodo": campos["periodo"],
-            "formato": FORMATOS[campos["formato"]],
-            "cantidad": cantidad,
-        }
-    return render(request, "portal/reportes.html", {
-        "formulario": formulario,
-        "seleccion": seleccion,
-        "descargas": DESCARGAS,
     })

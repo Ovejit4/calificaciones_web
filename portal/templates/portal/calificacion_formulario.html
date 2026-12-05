@@ -6,10 +6,19 @@
     <header class="page-head">
       <div>
         <h1 id="titulo-formulario">{{ titulo }}</h1>
-        <p class="sub">Los campos generales son obligatorios. Los factores 8 a 37 son opcionales (entre 0 y 1, hasta 8 decimales).</p>
+        <p class="sub">Los campos generales son obligatorios. Los montos 1 a 29 y los factores 8 a 37 son opcionales; acepta coma o punto decimal. Los factores van entre 0 y 1, con hasta 8 decimales.</p>
       </div>
     </header>
 
+    {% if errores_calculo %}
+      <div class="alert error" role="alert">
+        <p>No se calcularon los factores. No se guardó ningún cambio.</p>
+        <ul>{% for error in errores_calculo %}<li>{{ error }}</li>{% endfor %}</ul>
+      </div>
+    {% elif calculado %}
+      <p class="alert review" role="status">Factores calculados con la fórmula provisional (pendiente de confirmación de NUAM). Revísalos y edítalos si corresponde; aún no se han guardado.</p>
+      {% if advertencia_calculo %}<p class="alert error" role="alert">{{ advertencia_calculo }}</p>{% endif %}
+    {% endif %}
     {% if formulario.non_field_errors %}
       <div class="alert error" role="alert">{{ formulario.non_field_errors }}</div>
     {% elif formulario.errors %}
@@ -27,6 +36,18 @@
           <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
         {% endfor %}
       </div>
+      <h2 id="montos">Montos</h2>
+      <div class="filter-grid">
+        {% for campo in formulario.campos_montos %}
+          <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+        {% endfor %}
+      </div>
+      {% if puede_calcular %}
+        <div class="actions">
+          <button class="button secondary" type="submit" name="accion" value="calcular">Calcular factores</button>
+          <span class="muted">El factor n+7 se obtiene del monto n (fórmula provisional). Calcular no guarda.</span>
+        </div>
+      {% endif %}
       <h2>Factores</h2>
       <div class="filter-grid">
         {% for campo in formulario.campos_factores %}
@@ -34,7 +55,7 @@
         {% endfor %}
       </div>
       <div class="actions">
-        <button class="button" type="submit">Guardar</button>
+        <button class="button" type="submit" name="accion" value="guardar">Guardar</button>
         <a class="button secondary" href="{% url 'calificaciones' %}">Cancelar</a>
       </div>
     </form>

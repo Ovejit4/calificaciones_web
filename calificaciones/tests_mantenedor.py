@@ -332,6 +332,13 @@ class AccesoDenegadoEnBitacoraTests(TestCase):
 
 class DeclaracionesPorRolTests(TestCase):
     def test_revisar_reporte_solo_para_roles_con_reportes(self):
+        # Las declaraciones salen de calificaciones reales: se crea una de la
+        # corredora común a todos los usuarios de prueba.
+        admin = crear_usuario("ADMIN")
+        CalificacionTributaria(
+            corredora=admin.corredora, ejercicio=2025, mercado="Santiago", instrumento="INST-1",
+            secuencia=1, origen="CORREDOR", estado="EN_REVISION", rut_inversionista="11111111-1",
+        ).guardar_con_factores({8: Decimal("0.1")}, usuario=admin)
         for rol, visible in (("CORREDOR", False), ("ANALISTA", True), ("AUDITOR", True)):
             iniciar_sesion(self.client, crear_usuario(rol))
             with self.subTest(rol=rol):

@@ -2,14 +2,22 @@ from django import forms
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
+from calificaciones.forms import clase_estado, texto_estado
+from calificaciones.vistas_mantenedor import calificaciones_visibles
+
 from .modulos import texto_busqueda
 from .modulos_demo import CORREDORAS
-from .operacion_demo import ACCIONES_AUDITORIA, ALERTAS, ESTADOS_RESPALDO, EVENTOS, INGRESOS, RESPALDOS
+from .operacion_demo import ACCIONES_AUDITORIA, ALERTAS, ESTADOS_RESPALDO, EVENTOS, RESPALDOS
 
 
 class FiltrosIngreso(forms.Form):
     instrumento = forms.CharField(label="Instrumento", required=False, max_length=50)
-    ejercicio = forms.ChoiceField(label="Ejercicio", required=False, choices=[("", "Todos"), ("2025", "2025")])
+    ejercicio = forms.ChoiceField(label="Ejercicio", required=False)
+
+    def __init__(self, datos, registros):
+        super().__init__(datos)
+        ejercicios = sorted(set(registros.values_list("ejercicio", flat=True)), reverse=True)
+        self.fields["ejercicio"].choices = [("", "Todos")] + [(str(valor), str(valor)) for valor in ejercicios]
 
 
 class FiltrosAlertas(forms.Form):
@@ -44,16 +52,30 @@ class FiltrosRespaldos(forms.Form):
 
 @require_safe
 def calculo(request):
-    formulario = FiltrosIngreso(request.GET)
+    """Acceso al ingreso de montos y cálculo de factores (RF-21, RF-22).
+
+    Lista las calificaciones visibles para elegir una y abrir su formulario
+    en la sección de montos, donde está el botón Calcular. No calcula ni
+    guarda nada por sí misma.
+    """
+    visibles = calificaciones_visibles(request.usuario)
+    formulario = FiltrosIngreso(request.GET, visibles)
     registros = []
     if formulario.is_valid():
-        instrumento = texto_busqueda(formulario.cleaned_data["instrumento"])
+        instrumento = formulario.cleaned_data["instrumento"].strip()
         ejercicio = formulario.cleaned_data["ejercicio"]
-        registros = [
-            ingreso for ingreso in INGRESOS
-            if instrumento in texto_busqueda(ingreso.instrumento)
-            and (not ejercicio or ejercicio == ingreso.ejercicio)
-        ]
+        consulta = visibles
+        if instrumento:
+            consulta = consulta.filter(instrumento__icontains=instrumento)
+        if ejercicio:
+            consulta = consulta.filter(ejercicio=ejercicio)
+        registros = list(
+            consulta.select_related("corredora")
+            .order_by("-ejercicio", "corredora__razon_social", "instrumento", "secuencia", "origen")[:200]
+        )
+        for registro in registros:
+            registro.estado_texto = texto_estado(registro.estado)
+            registro.estado_clase = clase_estado(registro.estado)
     return render(request, "portal/calculo.html", {"formulario": formulario, "registros": registros})
 
 

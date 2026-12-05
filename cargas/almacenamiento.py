@@ -4,6 +4,8 @@ Los CSV se guardan en un bucket privado de Supabase Storage. Variables:
 - SUPABASE_URL: URL del proyecto (la misma que usa calificaciones/acceso.py).
 - SUPABASE_SERVICE_KEY: clave de servicio; si falta se usa SUPABASE_KEY.
 - SUPABASE_BUCKET_CARGAS: bucket privado (por defecto "cargas-csv").
+  Otros módulos pueden indicar su propio bucket con el parámetro bucket de
+  guardar_archivo (por ejemplo los reportes tributarios, RF-45).
 
 Si Supabase no está configurado y DEBUG=True, los archivos se guardan en
 BASE_DIR/almacenamiento_local (ignorada por git). Con DEBUG=False y sin
@@ -34,10 +36,10 @@ class ErrorAlmacenamiento(Exception):
     """El archivo no se pudo guardar o leer."""
 
 
-def _configuracion():
+def _configuracion(bucket=None):
     url = os.environ.get("SUPABASE_URL", "").rstrip("/")
     clave = os.environ.get("SUPABASE_SERVICE_KEY") or os.environ.get("SUPABASE_KEY", "")
-    bucket = os.environ.get("SUPABASE_BUCKET_CARGAS") or BUCKET_POR_DEFECTO
+    bucket = bucket or os.environ.get("SUPABASE_BUCKET_CARGAS") or BUCKET_POR_DEFECTO
     if url and clave:
         return url, clave, bucket
     return None
@@ -56,9 +58,12 @@ def _ruta_local(ruta):
     return destino
 
 
-def guardar_archivo(contenido: bytes, ruta: str) -> str:
-    """Guarda el contenido y devuelve la referencia para ArchivoImportacion.ruta_storage."""
-    configuracion = _configuracion()
+def guardar_archivo(contenido: bytes, ruta: str, bucket: str | None = None, tipo_contenido: str = "text/csv") -> str:
+    """Guarda el contenido y devuelve la referencia para ruta_storage.
+
+    bucket: bucket privado de destino; si se omite, el de las cargas CSV.
+    """
+    configuracion = _configuracion(bucket)
     if configuracion is None:
         if not settings.DEBUG:
             logger.error("Carga masiva sin almacenamiento: faltan SUPABASE_URL o la clave")
@@ -76,7 +81,7 @@ def guardar_archivo(contenido: bytes, ruta: str) -> str:
         headers={
             "apikey": clave,
             "Authorization": f"Bearer {clave}",
-            "Content-Type": "text/csv",
+            "Content-Type": tipo_contenido,
             "x-upsert": "true",
         },
     )

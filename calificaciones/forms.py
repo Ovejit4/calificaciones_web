@@ -1,9 +1,13 @@
-"""Formularios del mantenedor de calificaciones (RF-15, RF-16, RF-17, RF-18)."""
+"""Formularios del mantenedor de calificaciones (RF-15 a RF-18, RF-21, RF-22, RF-25)."""
+import re
+from decimal import Decimal, InvalidOperation
+
 from django import forms
 from django.core.exceptions import ValidationError
 
+from .calculo import DESPLAZAMIENTO_FACTOR, MONTO_MAX, MONTO_MIN, NUMEROS_MONTO, calcular_factores
 from .models import CalificacionTributaria, Corredora
-from .validadores import FACTOR_MAX, FACTOR_MIN, normalizar_rut
+from .validadores import FACTOR_MAX, FACTOR_MIN, normalizar_rut, validar_factores
 
 ESTADOS_CALIFICACION = {
     "PENDIENTE": ("Pendiente", ""),
@@ -12,6 +16,7 @@ ESTADOS_CALIFICACION = {
 }
 
 NUMEROS_FACTOR = range(FACTOR_MIN, FACTOR_MAX + 1)
+_PATRON_CAMPO_MONTO = re.compile(r"monto_(-?\d+)")
 MENSAJE_DUPLICADA = (
     "Ya existe una calificación con la misma corredora, ejercicio, mercado, "
     "instrumento, secuencia y origen."
@@ -129,8 +134,16 @@ class FormularioCalificacion(forms.ModelForm):
             self.fields["estado"].choices += [(estado_actual, estado_actual)]
 
         existentes = {}
+        montos_existentes = {}
         if self.instance.pk:
             existentes = {f.numero_factor: f.valor for f in self.instance.factores.all()}
+            montos_existentes = {m.numero_monto: m.valor for m in self.instance.montos.all()}
+        # RF-21: los 29 montos, un campo por número (no se pueden repetir).
+        for numero in NUMEROS_MONTO:
+            self.fields[f"monto_{numero}"] = CampoDecimalConComa(
+                label=f"Monto {numero}", required=False, max_digits=18, decimal_places=2,
+                initial=montos_existentes.get(numero),
+            )
         for numero in NUMEROS_FACTOR:
             self.fields[f"factor_{numero}"] = CampoDecimalConComa(
                 label=f"Factor {numero}", required=False, max_digits=9, decimal_places=8,
@@ -139,11 +152,31 @@ class FormularioCalificacion(forms.ModelForm):
 
     @property
     def campos_generales(self):
-        return [campo for campo in self if not campo.name.startswith("factor_")]
+        return [campo for campo in self if not campo.name.startswith(("factor_", "monto_"))]
+
+    @property
+    def campos_montos(self):
+        return [campo for campo in self if campo.name.startswith("monto_")]
 
     @property
     def campos_factores(self):
         return [campo for campo in self if campo.name.startswith("factor_")]
+
+    def _errores_numeros_monto(self):
+        """Montos enviados con número fuera de 1..29 o repetidos (RF-21)."""
+        errores = []
+        if not self.is_bound:
+            return errores
+        for clave in self.data:
+            coincidencia = _PATRON_CAMPO_MONTO.fullmatch(clave)
+            if not coincidencia:
+                continue
+            numero = int(coincidencia.group(1))
+            if not MONTO_MIN <= numero <= MONTO_MAX:
+                errores.append(f"El número de monto {numero} debe estar entre {MONTO_MIN} y {MONTO_MAX}.")
+            elif hasattr(self.data, "getlist") and len(self.data.getlist(clave)) > 1:
+                errores.append(f"El monto {numero} está repetido.")
+        return errores
 
     def clean_rut_inversionista(self):
         return normalizar_rut(self.cleaned_data["rut_inversionista"])
@@ -159,6 +192,8 @@ class FormularioCalificacion(forms.ModelForm):
         }
         # La restricción única no se revisa sola cuando corredora no está en el
         # formulario (Corredor), por eso se valida aquí para todos los roles.
+        for mensaje in self._errores_numeros_monto():
+            self.add_error(None, mensaje)
         if corredora is not None and all(valor not in (None, "") for valor in clave.values()):
             duplicadas = CalificacionTributaria.objects.filter(corredora=corredora, **clave)
             if self.instance.pk:
@@ -177,3 +212,66 @@ class FormularioCalificacion(forms.ModelForm):
     def factores(self):
         """Todos los factores 8 a 37; un campo vacío queda en None y se elimina al guardar."""
         return {numero: self.cleaned_data.get(f"factor_{numero}") for numero in NUMEROS_FACTOR}
+
+    def montos(self):
+        """Todos los montos 1 a 29; un campo vacío queda en None y se elimina al guardar."""
+        return {numero: self.cleaned_data.get(f"monto_{numero}") for numero in NUMEROS_MONTO}
+
+    def calcular(self):
+        """Botón "Calcular" (RF-22, RF-25): obtiene los factores desde los montos.
+
+        No guarda nada. Devuelve (formulario, errores, advertencia):
+        - formulario: uno nuevo, sin ligar, con lo que el usuario escribió y
+          los factores 8 a 36 reemplazados por los calculados (vacío si su
+          monto no se ingresó; el factor 37 se conserva). El usuario puede
+          revisarlos y editarlos antes de grabar; al guardar se validan otra vez.
+        - errores: mensajes que impidieron calcular (montos inválidos o suma
+          cero); en ese caso los factores no cambian.
+        - advertencia: si los factores calculados no cumplen las reglas.
+        """
+        errores = self._errores_numeros_monto()
+        montos = {}
+        for numero in NUMEROS_MONTO:
+            nombre = f"monto_{numero}"
+            try:
+                montos[numero] = self.fields[nombre].clean(self[nombre].data)
+            except ValidationError as error:
+                errores.extend(f"Monto {numero}: {mensaje}" for mensaje in error.messages)
+
+        iniciales = {nombre: self[nombre].data for nombre in self.fields}
+        advertencia = None
+        if not errores:
+            try:
+                calculados = calcular_factores(montos)
+            except ValidationError as error:
+                errores.extend(error.messages)
+            else:
+                for numero in NUMEROS_MONTO:
+                    numero_factor = numero + DESPLAZAMIENTO_FACTOR
+                    valor = calculados.get(numero_factor)
+                    iniciales[f"factor_{numero_factor}"] = "" if valor is None else format(valor, "f")
+                advertencia = _advertencia_factores(iniciales)
+
+        formulario = FormularioCalificacion(initial=iniciales, instance=self.instance, usuario=self.usuario)
+        return formulario, errores, advertencia
+
+
+def _advertencia_factores(iniciales):
+    """Revisa las reglas de factores sobre los valores que quedarán en pantalla."""
+    factores = {}
+    for numero in NUMEROS_FACTOR:
+        texto = str(iniciales.get(f"factor_{numero}") or "").strip().replace(",", ".")
+        if not texto:
+            continue
+        try:
+            factores[numero] = Decimal(texto)
+        except InvalidOperation:
+            continue  # Un valor inválido escrito por el usuario se informa al guardar.
+    try:
+        validar_factores(factores)
+    except ValidationError as error:
+        return (
+            "Los factores calculados no cumplen las reglas: " + " ".join(error.messages)
+            + " Ajústalos antes de guardar."
+        )
+    return None

@@ -10,7 +10,14 @@ from .sesion_pruebas import crear_usuario, iniciar_sesion
 
 # Acciones del mantenedor: tienen permiso propio pero no son pantallas del menú
 # (editar y eliminar además requieren un id). Se prueban en tests_mantenedor.
-ACCIONES_MANTENEDOR = {"calificacion_nueva", "calificacion_editar", "calificacion_eliminar", "carga_confirmar"}
+ACCIONES_MANTENEDOR = {
+    "calificacion_nueva", "calificacion_editar", "calificacion_eliminar", "carga_confirmar",
+    # Administración y exportación: se prueban en tests_admin y tests_bitacora_consulta.
+    "usuario_nuevo", "usuario_editar", "usuario_accion",
+    "corredora_nueva", "corredora_editar", "corredora_eliminar", "bitacora_exportar",
+    # Generar (POST) y descargar (requiere id) reportes: se prueban en tests_reportes.
+    "reporte_generar", "reporte_descargar",
+}
 PANTALLAS = tuple(pagina for pagina in PERMISOS if pagina not in ACCIONES_MANTENEDOR)
 
 

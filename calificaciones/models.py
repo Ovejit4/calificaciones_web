@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.db import models, transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from . import auditoria
 from .validadores import validar_factores, validar_rut
@@ -60,12 +61,44 @@ class Usuario(Trazabilidad):
         Corredora, on_delete=models.PROTECT, related_name="usuarios"
     )
     is_active = models.BooleanField(default=True)
+    # RF-51: bloqueo manual del Administrador (dura hasta que lo desbloquee).
+    bloqueado = models.BooleanField(default=False)
+    # RF-04 / D-13: intentos fallidos consecutivos y bloqueo temporal.
+    intentos_fallidos = models.PositiveSmallIntegerField(default=0)
+    bloqueado_hasta = models.DateTimeField(null=True, blank=True)
+
+    ESTADO_ACTIVO = "activo"
+    ESTADO_BLOQUEADO = "bloqueado"
+    ESTADO_INACTIVO = "inactivo"
+    ESTADOS = [
+        (ESTADO_ACTIVO, "Activo"),
+        (ESTADO_BLOQUEADO, "Bloqueado"),
+        (ESTADO_INACTIVO, "Inactivo"),
+    ]
 
     class Meta:
         db_table = "usuario"
 
     def __str__(self):
         return f"{self.nombre} ({self.rol})"
+
+    def esta_bloqueado(self, ahora=None):
+        """Bloqueo manual o temporal (por intentos fallidos) vigente."""
+        if self.bloqueado:
+            return True
+        ahora = ahora or timezone.now()
+        return self.bloqueado_hasta is not None and self.bloqueado_hasta > ahora
+
+    @property
+    def estado(self):
+        if not self.is_active:
+            return self.ESTADO_INACTIVO
+        if self.esta_bloqueado():
+            return self.ESTADO_BLOQUEADO
+        return self.ESTADO_ACTIVO
+
+    def get_estado_display(self):
+        return dict(self.ESTADOS)[self.estado]
 
 
 class ArchivoImportacion(Trazabilidad):
@@ -215,12 +248,7 @@ class CalificacionTributaria(Trazabilidad):
 
 def _registrar_o_revertir(usuario, accion, origen, **datos):
     """Registra el evento; si falla lanza ErrorAuditoria (revierte la transacción)."""
-    try:
-        auditoria.registrar_evento(usuario, accion, origen, **datos)
-    except Exception as exc:
-        raise auditoria.ErrorAuditoria(
-            "No se pudo auditar la operación, no se guardó nada"
-        ) from exc
+    auditoria.registrar_o_revertir(usuario, accion, origen, **datos)
 
 
 class MontoCalificacion(Trazabilidad):

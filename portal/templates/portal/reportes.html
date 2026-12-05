@@ -6,10 +6,10 @@
     <header class="page-head">
       <div>
         <h1 id="titulo-reportes">Reportes y certificados</h1>
-        <p class="sub">Consulta ejemplos de DJ 1949, DJ 1922 y Certificado 70.</p>
+        <p class="sub">Genera y descarga DJ 1949, DJ 1922 y Certificado 70 por período.</p>
       </div>
-      <span class="demo-label">Datos ficticios de demostración</span>
     </header>
+    {% if resultado %}<p class="alert {{ resultado.0 }}" role="status">{{ resultado.1 }}</p>{% endif %}
     <form class="filter-grid" method="get" action="{% url 'reportes' %}">
       {% for campo in formulario %}
         <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
@@ -22,34 +22,50 @@
     {% if formulario.errors %}
       <p class="alert error">Corrige la selección de reporte, período o formato.</p>
     {% elif seleccion %}
-      <h2>Selección de demostración</h2>
-      <p>{{ seleccion.documento }} · {{ seleccion.periodo }} · {{ seleccion.formato }}</p>
+      <h2>Selección</h2>
+      <p>{{ seleccion.documento }} · {{ seleccion.periodo|stringformat:"d" }} · {{ seleccion.formato }}</p>
       {% if seleccion.cantidad %}
-        <p class="alert success">La muestra tiene {{ seleccion.cantidad }} calificaciones asociadas a este tipo y período.</p>
+        <p class="alert success">{{ seleccion.cantidad }} {% if seleccion.cantidad == 1 %}calificación elegible{% else %}calificaciones elegibles{% endif %} de {{ seleccion.corredoras|length }} {% if seleccion.corredoras|length == 1 %}corredora{% else %}corredoras{% endif %}: {{ seleccion.corredoras|join:", " }}. Se genera un archivo por corredora.</p>
+        {% if puede_generar %}
+          <form method="post" action="{% url 'reporte_generar' %}">
+            {% csrf_token %}
+            <input type="hidden" name="tipo" value="{{ seleccion.tipo }}">
+            <input type="hidden" name="periodo" value="{{ seleccion.periodo|stringformat:'d' }}">
+            <input type="hidden" name="formato" value="{{ seleccion.formato }}">
+            <button class="button" type="submit">Generar {{ seleccion.documento }}</button>
+          </form>
+        {% endif %}
       {% else %}
-        <p class="alert review">No existen registros tributarios consolidados de demostración para la selección.</p>
+        <p class="alert review">No hay calificaciones elegibles para este tipo y período (se excluyen las que están Pendientes).</p>
       {% endif %}
-      <p><a href="{% url 'declaraciones' %}?periodo={{ seleccion.periodo }}">Ver declaraciones del período {{ seleccion.periodo }}</a></p>
+      <p><a href="{% url 'declaraciones' %}?periodo={{ seleccion.periodo|stringformat:'d' }}">Ver declaraciones del período {{ seleccion.periodo|stringformat:"d" }}</a></p>
     {% endif %}
-    <p class="muted">Exportación, consulta por RUT de inversionista y descarga de archivos del historial pendientes de integración. También queda pendiente confirmar los formatos habilitados para cada reporte.</p>
-    <h2>Descargas recientes</h2>
-    <div class="table-wrap" role="region" aria-label="Historial ficticio de descargas" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Reporte</th><th scope="col">Período</th><th scope="col">Generado por</th><th scope="col">Fecha</th><th scope="col">Formato</th></tr>
-        </thead>
-        <tbody>
-          {% for descarga in descargas %}
-            <tr>
-              <th scope="row">{{ descarga.documento }}</th>
-              <td>{{ descarga.periodo|stringformat:"d" }}</td>
-              <td>{{ descarga.generada_por }}</td>
-              <td>{{ descarga.fecha|date:"d-m-Y H:i" }}</td>
-              <td>{{ descarga.formato_texto }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    <p class="muted">Formato provisional (D-16): CSV con una fila por calificación (RUT corredora, RUT inversionista, ejercicio, instrumento, secuencia y factores 8 a 37). El formato oficial del SII está pendiente de confirmación.</p>
+    <h2>Historial de reportes</h2>
+    {% if historial %}
+      <div class="table-wrap" role="region" aria-label="Historial de reportes" tabindex="0">
+        <table>
+          <thead>
+            <tr><th scope="col">Reporte</th><th scope="col">Período</th><th scope="col">Corredora</th><th scope="col">Generado por</th><th scope="col">Fecha</th><th scope="col">Formato</th><th scope="col">Estado</th><th scope="col">Archivo</th></tr>
+          </thead>
+          <tbody>
+            {% for reporte in historial %}
+              <tr>
+                <th scope="row">{{ reporte.get_tipo_display }}</th>
+                <td>{{ reporte.periodo|stringformat:"d" }}</td>
+                <td>{{ reporte.corredora }}</td>
+                <td>{{ reporte.generado_por.nombre }}</td>
+                <td>{{ reporte.fecha_generacion|date:"d-m-Y H:i" }}</td>
+                <td>{{ reporte.formato }}</td>
+                <td><span class="tag {% if reporte.estado_archivo == 'COMPLETADO' %}success{% elif reporte.estado_archivo == 'FALLIDO' %}error{% endif %}">{{ reporte.get_estado_archivo_display }}</span>{% if reporte.detalle_error %}<br><small>{{ reporte.detalle_error }}</small>{% endif %}</td>
+                <td>{% if reporte.estado_archivo == 'COMPLETADO' %}<a href="{% url 'reporte_descargar' reporte.pk %}" aria-label="Descargar {{ reporte.get_tipo_display }} {{ reporte.periodo|stringformat:'d' }} de {{ reporte.corredora }}">Descargar</a>{% else %}<span class="muted">No disponible</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="result-summary">No hay reportes generados{% if seleccion %} para esta selección{% endif %}.</p>
+    {% endif %}
   </section>
 {% endblock %}

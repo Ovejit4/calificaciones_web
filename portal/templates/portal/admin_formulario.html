@@ -1,0 +1,26 @@
+{% extends "portal/base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-formulario">
+    <header class="page-head">
+      <div><h1 id="titulo-formulario">{{ titulo }}</h1>{% if subtitulo %}<p class="sub">{{ subtitulo }}</p>{% endif %}</div>
+    </header>
+    {% if formulario.non_field_errors %}
+      <div class="alert error" role="alert">{{ formulario.non_field_errors }}</div>
+    {% elif formulario.errors %}
+      <p class="alert error" role="alert">Corrige los campos indicados. No se guardó ningún cambio.</p>
+    {% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="filter-grid">
+        {% for campo in formulario %}
+          <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+        {% endfor %}
+      </div>
+      <div class="actions">
+        <button class="button" type="submit">Guardar</button>
+        <a class="button secondary" href="{% url volver %}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

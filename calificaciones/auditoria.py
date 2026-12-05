@@ -13,8 +13,23 @@ ELIMINAR = "ELIMINAR"
 CARGA_MASIVA = "CARGA_MASIVA"
 ACCESO_DENEGADO = "ACCESO_DENEGADO"
 CAMBIO_ROL = "CAMBIO_ROL"
+# Administración de usuarios y corredoras (RF-38, RF-51, RF-53)
+ALTA_USUARIO = "ALTA_USUARIO"
+CAMBIO_CORREDORA = "CAMBIO_CORREDORA"
+BLOQUEO = "BLOQUEO"
+DESBLOQUEO = "DESBLOQUEO"
+DESACTIVACION = "DESACTIVACION"
+RESTABLECER_CLAVE = "RESTABLECER_CLAVE"
+ALTA_CORREDORA = "ALTA_CORREDORA"
+MODIFICAR_CORREDORA = "MODIFICAR_CORREDORA"
+ELIMINAR_CORREDORA = "ELIMINAR_CORREDORA"
 
-ACCIONES = [CREAR, MODIFICAR, ELIMINAR, CARGA_MASIVA, ACCESO_DENEGADO, CAMBIO_ROL]
+ACCIONES = [
+    CREAR, MODIFICAR, ELIMINAR, CARGA_MASIVA, ACCESO_DENEGADO, CAMBIO_ROL,
+    ALTA_USUARIO, CAMBIO_CORREDORA, BLOQUEO, DESBLOQUEO, DESACTIVACION, RESTABLECER_CLAVE,
+    ALTA_CORREDORA, MODIFICAR_CORREDORA, ELIMINAR_CORREDORA,
+]
+MENSAJE_ERROR_AUDITORIA = "No se pudo auditar la operación, no se guardó nada"
 
 # Orígenes
 ORIGEN_MANUAL = "Ingreso manual"
@@ -55,6 +70,15 @@ def registrar_evento(usuario, accion, origen, calificacion_id=None, anterior=Non
         valor_anterior=anterior,
         valor_nuevo=nuevo,
     )
+
+
+def registrar_o_revertir(usuario, accion, origen, **datos):
+    """Registra el evento; si falla lanza ErrorAuditoria para que la
+    transacción que lo envuelve se revierta (RF-36, RF-38)."""
+    try:
+        return registrar_evento(usuario, accion, origen, **datos)
+    except Exception as exc:
+        raise ErrorAuditoria(MENSAJE_ERROR_AUDITORIA) from exc
 
 
 def instantanea(calificacion):

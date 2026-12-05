@@ -37,9 +37,20 @@ PERMISOS = {
     "carga_confirmar": {"ADMIN", "ANALISTA", "CORREDOR"},
     "alertas": {"ADMIN", "ANALISTA"},
     "reportes": {"ADMIN", "ANALISTA", "AUDITOR"},
+    # Reportes tributarios (RF-44 a RF-46): generan Admin y Analista; el
+    # Corredor descarga solo los de su corredora (la vista lo verifica).
+    "reporte_generar": {"ADMIN", "ANALISTA"},
+    "reporte_descargar": {"ADMIN", "ANALISTA", "AUDITOR", "CORREDOR"},
     "bitacora": {"ADMIN", "AUDITOR"},
+    "bitacora_exportar": {"ADMIN", "AUDITOR"},
     "usuarios": {"ADMIN"},
+    "usuario_nuevo": {"ADMIN"},
+    "usuario_editar": {"ADMIN"},
+    "usuario_accion": {"ADMIN"},
     "corredoras": {"ADMIN"},
+    "corredora_nueva": {"ADMIN"},
+    "corredora_editar": {"ADMIN"},
+    "corredora_eliminar": {"ADMIN"},
     "respaldos": {"ADMIN"},
 }
 
@@ -58,11 +69,11 @@ def paginas_permitidas(rol):
 
 def usuario_vigente(request):
     """Relee el usuario de la sesión. Devuelve None si no hay sesión válida
-    o si el usuario ya no está activo."""
+    o si el usuario ya no está activo o fue bloqueado por el Administrador."""
     usuario_id = request.session.get("usuario_id")
     if not usuario_id:
         return None
-    return Usuario.objects.filter(pk=usuario_id, is_active=True).first()
+    return Usuario.objects.filter(pk=usuario_id, is_active=True, bloqueado=False).first()
 
 
 def marcar_sesion_iniciada(respuesta):
@@ -119,8 +130,8 @@ class RequiereSesion:
         usuario = usuario_vigente(request)
         if usuario is None:
             if request.session.get("usuario_id"):
-                # Había sesión pero el usuario fue desactivado o eliminado.
-                logger.info("Sesión cerrada por usuario inactivo: usuario_id=%s", request.session["usuario_id"])
+                # Había sesión pero el usuario fue desactivado, bloqueado o eliminado.
+                logger.info("Sesión cerrada por usuario inactivo o bloqueado: usuario_id=%s", request.session["usuario_id"])
                 request.session.flush()
                 respuesta = redirect("acceso")
                 olvidar_sesion_iniciada(respuesta)

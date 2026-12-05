@@ -3,17 +3,6 @@ from datetime import datetime
 
 
 @dataclass(frozen=True)
-class IngresoDemo:
-    ejercicio: str
-    instrumento: str
-    secuencia: str
-    mercado: str
-    inversionista: str
-    corredora: str
-    montos: tuple[int, ...]
-
-
-@dataclass(frozen=True)
 class AlertaDemo:
     codigo: str
     instrumento: str
@@ -45,17 +34,6 @@ class RespaldoDemo:
 
 ACCIONES_AUDITORIA = ("Crear", "Modificar", "Eliminar", "Carga masiva", "Cambio de rol")
 ESTADOS_RESPALDO = ("Correcto", "Falló")
-
-INGRESOS = (
-    IngresoDemo(
-        "2025", "FICTICIO-A", "000101", "Santiago", "00.000.901-X", "Corredora Demo A",
-        tuple(1000 * numero for numero in range(1, 30)),
-    ),
-    IngresoDemo(
-        "2025", "FICTICIO-B", "000102", "Lima", "00.000.902-X", "Corredora Demo B",
-        tuple(250 * numero for numero in range(1, 30)),
-    ),
-)
 
 ALERTAS = (
     AlertaDemo("AL-DEMO-01", "FICTICIO-A", "Corredora Demo A", "0,1000", "0,1600", "+60 %"),

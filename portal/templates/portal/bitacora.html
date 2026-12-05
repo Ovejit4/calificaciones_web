@@ -3,25 +3,48 @@
 {% block contenido %}
   <section class="panel" aria-labelledby="titulo-bitacora">
     <header class="page-head">
-      <div><h1 id="titulo-bitacora">Bitácora de auditoría</h1><p class="sub">Consulta ejemplos de eventos de solo lectura.</p></div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <div><h1 id="titulo-bitacora">Bitácora de auditoría</h1><p class="sub">Eventos de solo lectura. Filtra por fechas, acción o usuario y exporta el resultado como reporte de auditoría.</p></div>
     </header>
     {% include "portal/filtros_modulo.html" with ruta_filtros="bitacora" boton_filtros="Filtrar" %}
-    {% if registros %}
-      <div class="table-wrap" role="region" aria-label="Eventos de demostración" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Origen</th><th scope="col">Valor anterior</th><th scope="col">Valor nuevo</th><th scope="col">Registro</th></tr></thead>
-          <tbody>{% for evento in registros %}
-            <tr>
-              <td>{{ evento.fecha|date:"d-m-Y H:i" }}</td><td>{{ evento.usuario }} · {{ evento.usuario_id }}</td>
-              <th scope="row">{{ evento.accion }}</th><td>{{ evento.origen }}</td><td>{{ evento.anterior }}</td><td>{{ evento.nuevo }}</td><td>{{ evento.registro }}</td>
-            </tr>
-          {% endfor %}</tbody>
-        </table>
+    {% if pagina is not None %}
+      <div class="actions">
+        <a class="button secondary" href="{% url 'bitacora_exportar' %}{% if filtros %}?{{ filtros }}{% endif %}">Exportar reporte de auditoría (CSV)</a>
       </div>
-    {% elif not formulario.errors %}
-      <p class="result-summary">No hay eventos de demostración para estos filtros.</p>
+      <p class="result-summary">{{ total }} {% if total == 1 %}evento{% else %}eventos{% endif %}</p>
+      {% if resumen %}
+        <h2>Resumen por acción</h2>
+        <div class="table-wrap" role="region" aria-label="Resumen por acción" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Acción</th><th scope="col">Eventos</th></tr></thead>
+            <tbody>{% for fila in resumen %}<tr><th scope="row">{{ fila.accion }}</th><td>{{ fila.total }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      {% endif %}
+      {% if pagina.object_list %}
+        <h2>Eventos</h2>
+        <div class="table-wrap" role="region" aria-label="Eventos de la bitácora" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Origen</th><th scope="col">Valor anterior</th><th scope="col">Valor nuevo</th><th scope="col">Calificación</th></tr></thead>
+            <tbody>{% for evento in pagina %}
+              <tr>
+                <td>{{ evento.fecha_hora|date:"d-m-Y H:i:s" }}</td><td>{{ evento.usuario.nombre }} · ID {{ evento.usuario_id }}</td>
+                <th scope="row">{{ evento.accion }}</th><td>{{ evento.origen }}</td>
+                <td><code>{{ evento.anterior_texto|default:"—" }}</code></td><td><code>{{ evento.nuevo_texto|default:"—" }}</code></td>
+                <td>{{ evento.calificacion_id|default_if_none:"—" }}</td>
+              </tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+        {% if pagina.has_other_pages %}
+          <nav class="actions" aria-label="Paginación">
+            {% if pagina.has_previous %}<a class="button secondary" href="?{% if filtros %}{{ filtros }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+            <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            {% if pagina.has_next %}<a class="button secondary" href="?{% if filtros %}{{ filtros }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+          </nav>
+        {% endif %}
+      {% else %}
+        <p class="result-summary">No hay eventos para estos filtros.</p>
+      {% endif %}
     {% endif %}
-    <p class="muted">La consulta de eventos reales y la acción Exportar requieren integración.</p>
   </section>
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Mantenedor de calificaciones tributarias (RF-11, RF-12, RF-15 a RF-18).
+"""Mantenedor de calificaciones tributarias (RF-11, RF-12, RF-15 a RF-18, RF-21, RF-22, RF-25).
 
 El middleware RequiereSesion ya revisó el rol contra PERMISOS y dejó el
 usuario vigente en request.usuario. Aquí se aplica el ámbito por corredora.
@@ -112,7 +112,7 @@ def _guardar(request, formulario, calificacion, aviso):
     nueva = calificacion.pk is None
     try:
         calificacion.guardar_con_factores(
-            formulario.factores(), None, usuario=usuario, origen=auditoria.ORIGEN_MANUAL,
+            formulario.factores(), formulario.montos(), usuario=usuario, origen=auditoria.ORIGEN_MANUAL,
         )
     except ValidationError as error:
         formulario.add_error(None, error.messages)
@@ -130,18 +130,43 @@ def _guardar(request, formulario, calificacion, aviso):
     return None
 
 
+def _formulario(request, formulario, aviso, contexto):
+    """Atiende el envío del formulario de calificación.
+
+    - accion=calcular (RF-22): rellena los factores desde los montos sin
+      guardar. Solo para los roles con la pantalla de cálculo (D-07: el
+      Corredor ingresa los factores directamente).
+    - Cualquier otro envío guarda; los factores, calculados o no, se validan
+      otra vez al guardar (RF-25).
+    """
+    usuario = request.usuario
+    puede_calcular = puede_ver(usuario.rol, "calculo")
+    contexto.update({"puede_calcular": puede_calcular, "errores_calculo": [], "advertencia_calculo": None})
+    if request.method == "POST":
+        if request.POST.get("accion") == "calcular":
+            if not puede_calcular:
+                registrar_acceso_denegado(request, usuario, "calculo")
+                raise PermissionDenied
+            formulario, errores, advertencia = formulario.calcular()
+            contexto.update({
+                "errores_calculo": errores, "advertencia_calculo": advertencia, "calculado": not errores,
+            })
+        elif formulario.is_valid():
+            respuesta = _guardar(request, formulario, formulario.save(commit=False), aviso)
+            if respuesta:
+                return respuesta
+    contexto["formulario"] = formulario
+    return render(request, "portal/calificacion_formulario.html", contexto)
+
+
 @require_http_methods(["GET", "HEAD", "POST"])
 def calificacion_nueva(request):
     usuario = request.usuario
     datos = request.POST if request.method == "POST" else None
     formulario = FormularioCalificacion(datos, usuario=usuario)
-    if request.method == "POST" and formulario.is_valid():
-        respuesta = _guardar(request, formulario, formulario.save(commit=False), "creada")
-        if respuesta:
-            return respuesta
-    return render(request, "portal/calificacion_formulario.html", {
-        "formulario": formulario, "titulo": "Nueva calificación", "corredora_fija": usuario.corredora
-        if usuario.rol == "CORREDOR" else None,
+    return _formulario(request, formulario, "creada", {
+        "titulo": "Nueva calificación",
+        "corredora_fija": usuario.corredora if usuario.rol == "CORREDOR" else None,
     })
 
 
@@ -151,12 +176,8 @@ def calificacion_editar(request, pk):
     calificacion = obtener_autorizada(request, pk, "calificacion_editar")
     datos = request.POST if request.method == "POST" else None
     formulario = FormularioCalificacion(datos, instance=calificacion, usuario=usuario)
-    if request.method == "POST" and formulario.is_valid():
-        respuesta = _guardar(request, formulario, formulario.save(commit=False), "editada")
-        if respuesta:
-            return respuesta
-    return render(request, "portal/calificacion_formulario.html", {
-        "formulario": formulario, "titulo": "Editar calificación", "calificacion": calificacion,
+    return _formulario(request, formulario, "editada", {
+        "titulo": "Editar calificación", "calificacion": calificacion,
         "corredora_fija": calificacion.corredora if usuario.rol == "CORREDOR" else None,
     })
 

@@ -6,9 +6,8 @@
     <header class="page-head">
       <div>
         <h1 id="titulo-declaraciones">Estado de declaraciones</h1>
-        <p class="sub">Consulta el estado de DJ 1949, DJ 1922 y Certificado 70.</p>
+        <p class="sub">Estado de DJ 1949, DJ 1922 y Certificado 70 por período y corredora, derivado de sus calificaciones.</p>
       </div>
-      <span class="demo-label">Datos ficticios de demostración</span>
     </header>
     <form class="filter-grid" method="get" action="{% url 'declaraciones' %}">
       {% for campo in formulario %}
@@ -23,7 +22,7 @@
       <p class="alert error">Corrige los filtros indicados para consultar las declaraciones.</p>
     {% elif declaraciones %}
       <p class="result-summary">{{ declaraciones|length }} {% if declaraciones|length == 1 %}declaración{% else %}declaraciones{% endif %}</p>
-      <div class="table-wrap" role="region" aria-label="Estados de declaraciones de demostración" tabindex="0">
+      <div class="table-wrap" role="region" aria-label="Estados de declaraciones" tabindex="0">
         <table>
           <thead>
             <tr><th scope="col">Declaración</th><th scope="col">Período</th><th scope="col">Corredora</th><th scope="col">Calificaciones</th><th scope="col">Estado</th><th scope="col">Actualizado</th><th scope="col">Reporte</th></tr>
@@ -36,16 +35,16 @@
                 <td>{{ declaracion.corredora }}</td>
                 <td>{{ declaracion.cantidad }}</td>
                 <td><span class="tag {{ declaracion.estado_clase }}">{{ declaracion.estado_texto }}</span></td>
-                <td><time datetime="{{ declaracion.actualizada|date:'Y-m-d' }}">{{ declaracion.actualizada|date:"d-m-Y" }}</time></td>
-                <td>{% if 'reportes' in paginas_permitidas %}<a href="{% url 'reportes' %}?reporte={{ declaracion.tipo }}&amp;periodo={{ declaracion.periodo|stringformat:'d' }}&amp;formato=excel" aria-label="Revisar {{ declaracion.documento }} del período {{ declaracion.periodo|stringformat:'d' }} en Reportes">Revisar reporte</a>{% else %}<span class="muted">No disponible</span>{% endif %}</td>
+                <td><time datetime="{{ declaracion.actualizada|date:'c' }}">{{ declaracion.actualizada|date:"d-m-Y H:i" }}</time></td>
+                <td>{% if 'reportes' in paginas_permitidas %}<a href="{% url 'reportes' %}?tipo={{ declaracion.tipo }}&amp;periodo={{ declaracion.periodo|stringformat:'d' }}&amp;formato=CSV" aria-label="Revisar {{ declaracion.documento }} del período {{ declaracion.periodo|stringformat:'d' }} en Reportes">Revisar reporte</a>{% else %}<span class="muted">No disponible</span>{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
     {% else %}
-      <p class="alert review">No existen declaraciones de demostración para los filtros seleccionados.</p>
+      <p class="alert review">No existen declaraciones registradas.</p>
     {% endif %}
-    <p class="muted">La consulta de estados y totales reales está pendiente de conexión.</p>
+    <p class="muted">Cada ejercicio con calificaciones genera las tres declaraciones. Estado: Pendiente si alguna calificación está pendiente; En revisión si alguna está en revisión; Declarada si todas están declaradas.</p>
   </section>
 {% endblock %}
