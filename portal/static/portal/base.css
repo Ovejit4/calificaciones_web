@@ -65,6 +65,39 @@
   text-transform: uppercase;
 }
 
+.side-session {
+  margin-top: 1rem;
+  padding: 0.85rem 0.875rem 0;
+  border-top: 1px solid rgba(203, 191, 224, 0.18);
+  color: #ffffff;
+}
+
+.side-session p {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.side-session small {
+  display: block;
+  color: var(--sidebar-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.side-session .side-logout {
+  border: 0;
+  background: transparent;
+  color: var(--sidebar-muted);
+  cursor: pointer;
+  text-align: left;
+  padding: 0.6rem 0;
+}
+
+.side-session .side-logout:hover,
+.side-session .side-logout:focus-visible {
+  color: #ffffff;
+}
+
 .page-head {
   display: flex;
   align-items: flex-start;

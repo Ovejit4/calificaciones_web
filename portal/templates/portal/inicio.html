@@ -8,7 +8,6 @@
         <h1 id="titulo-inicio">Resumen operativo</h1>
         <p class="sub">Consulta el estado de las calificaciones o revisa un archivo de carga.</p>
       </div>
-      <span class="demo-label">Datos ficticios de demostración</span>
     </header>
 
     <div class="metric-grid" aria-label="Calificaciones por estado">
@@ -25,14 +24,14 @@
     <h2>Acciones</h2>
     <div class="action-grid">
       <a class="action-card" href="{% url 'calificaciones' %}"><strong>Consultar calificaciones</strong><span>Busca por ejercicio, mercado, origen, corredora o estado.</span></a>
-      <a class="action-card" href="{% url 'carga' %}"><strong>Prevalidar un CSV</strong><span>Revisa las columnas y los datos antes de importar.</span></a>
+      {% if 'carga' in paginas_permitidas %}<a class="action-card" href="{% url 'carga' %}"><strong>Prevalidar un CSV</strong><span>Revisa las columnas y los datos antes de importar.</span></a>{% endif %}
       <a class="action-card" href="{% url 'declaraciones' %}"><strong>Consultar declaraciones</strong><span>Revisa los estados por período.</span></a>
-      <a class="action-card" href="{% url 'reportes' %}"><strong>Revisar reportes y certificados</strong><span>Selecciona un tipo, un período y un formato.</span></a>
+      {% if 'reportes' in paginas_permitidas %}<a class="action-card" href="{% url 'reportes' %}"><strong>Revisar reportes y certificados</strong><span>Selecciona un tipo, un período y un formato.</span></a>{% endif %}
     </div>
 
     {% if en_revision %}
       <h2>Requiere atención</h2>
-      <p class="alert review">{{ en_revision }} calificaciones de demostración en revisión. <a href="{% url 'calificaciones' %}?estado=en-revision">Consultar calificaciones en revisión</a>.</p>
+      <p class="alert review">{% if en_revision == 1 %}1 calificación en revisión{% else %}{{ en_revision }} calificaciones en revisión{% endif %}. <a href="{% url 'calificaciones' %}?estado=EN_REVISION">Consultar calificaciones en revisión</a>.</p>
     {% endif %}
   </section>
 {% endblock %}

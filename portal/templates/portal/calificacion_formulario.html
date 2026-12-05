@@ -1,0 +1,42 @@
+{% extends "portal/base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-formulario">
+    <header class="page-head">
+      <div>
+        <h1 id="titulo-formulario">{{ titulo }}</h1>
+        <p class="sub">Los campos generales son obligatorios. Los factores 8 a 37 son opcionales (entre 0 y 1, hasta 8 decimales).</p>
+      </div>
+    </header>
+
+    {% if formulario.non_field_errors %}
+      <div class="alert error" role="alert">{{ formulario.non_field_errors }}</div>
+    {% elif formulario.errors %}
+      <p class="alert error" role="alert">Corrige los campos indicados. No se guardó ningún cambio.</p>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <h2>Datos de la calificación</h2>
+      <div class="filter-grid">
+        {% if corredora_fija %}
+          <div class="filter-label"><span>Corredora</span><p>{{ corredora_fija }}</p></div>
+        {% endif %}
+        {% for campo in formulario.campos_generales %}
+          <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+        {% endfor %}
+      </div>
+      <h2>Factores</h2>
+      <div class="filter-grid">
+        {% for campo in formulario.campos_factores %}
+          <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+        {% endfor %}
+      </div>
+      <div class="actions">
+        <button class="button" type="submit">Guardar</button>
+        <a class="button secondary" href="{% url 'calificaciones' %}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

@@ -1,8 +1,10 @@
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
+
+from . import auditoria
+from .validadores import validar_factores, validar_rut
 
 
 # Opciones para los estados de archivos
@@ -29,7 +31,7 @@ class Trazabilidad(models.Model):
 
 
 class Corredora(Trazabilidad):
-    rut = models.CharField(max_length=12, unique=True)
+    rut = models.CharField(max_length=12, unique=True, validators=[validar_rut])
     razon_social = models.CharField(max_length=150)
     mercado = models.CharField(max_length=50)
 
@@ -50,7 +52,7 @@ class Usuario(Trazabilidad):
 
     # Es el id de auth.users (Supabase). La clave foránea se crea con SQL.
     auth_user_id = models.UUIDField(unique=True)
-    rut = models.CharField(max_length=12, unique=True)
+    rut = models.CharField(max_length=12, unique=True, validators=[validar_rut])
     nombre = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
     rol = models.CharField(max_length=10, choices=ROLES)
@@ -97,7 +99,7 @@ class CalificacionTributaria(Trazabilidad):
     mercado = models.CharField(max_length=50)
     origen = models.CharField(max_length=10, choices=ORIGENES)
     estado = models.CharField(max_length=20)
-    rut_inversionista = models.CharField(max_length=12)
+    rut_inversionista = models.CharField(max_length=12, validators=[validar_rut])
     archivo_origen = models.ForeignKey(
         ArchivoImportacion,
         on_delete=models.PROTECT,
@@ -118,6 +120,107 @@ class CalificacionTributaria(Trazabilidad):
 
     def __str__(self):
         return f"{self.instrumento} {self.ejercicio} ({self.origen})"
+
+    def _sincronizar(self, modelo, campo_numero, valores, usuario):
+        """Crea, actualiza o (con valor None) elimina filas de factores o montos."""
+        borrar = [numero for numero, valor in valores.items() if valor is None]
+        if borrar:
+            modelo.objects.filter(calificacion=self, **{f"{campo_numero}__in": borrar}).delete()
+        for numero, valor in valores.items():
+            if valor is None:
+                continue
+            valor = Decimal(str(valor))
+            modelo.objects.update_or_create(
+                calificacion=self,
+                **{campo_numero: numero},
+                defaults={"valor": valor, "actualizado_por": usuario},
+                create_defaults={"valor": valor, "creado_por": usuario, "actualizado_por": usuario},
+            )
+
+    def guardar_con_factores(self, factores, montos=None, *, usuario, origen=auditoria.ORIGEN_MANUAL):
+        """Guarda la calificación con sus factores y montos de forma atómica.
+
+        factores: {numero_factor: valor}; montos: {numero_monto: valor} u omitido.
+        Un valor None elimina ese factor o monto.
+        usuario: Usuario que realiza la operación (obligatorio, RF-34).
+        origen: origen del cambio para la bitácora (ver constantes en auditoria).
+        Si alguna validación o restricción falla, o no se puede registrar el
+        evento de auditoría (RF-36), no queda nada guardado.
+        """
+        with transaction.atomic():
+            anterior = None
+            creando = self.pk is None
+            if not creando:
+                guardada = (
+                    CalificacionTributaria.objects.select_for_update()
+                    .filter(pk=self.pk)
+                    .first()
+                )
+                if guardada is None:
+                    creando = True
+                else:
+                    anterior = auditoria.instantanea(guardada)
+
+            # Un valor None elimina ese factor o monto. Las reglas se validan
+            # sobre el conjunto final (lo guardado más los cambios), para que
+            # una actualización parcial no pueda dejar la suma por sobre 1.
+            factores_finales = {}
+            if not creando:
+                factores_finales = {
+                    f.numero_factor: f.valor for f in FactorCalificacion.objects.filter(calificacion_id=self.pk)
+                }
+            for numero, valor in factores.items():
+                if valor is None:
+                    factores_finales.pop(numero, None)
+                else:
+                    factores_finales[numero] = valor
+            validar_factores(factores_finales)
+            if creando:
+                self.creado_por = usuario
+            self.actualizado_por = usuario
+            self.save()
+            self._sincronizar(FactorCalificacion, "numero_factor", factores, usuario)
+            self._sincronizar(MontoCalificacion, "numero_monto", montos or {}, usuario)
+
+            _registrar_o_revertir(
+                usuario,
+                auditoria.CREAR if creando else auditoria.MODIFICAR,
+                origen,
+                calificacion_id=self.pk,
+                anterior=anterior,
+                nuevo=auditoria.instantanea(self),
+            )
+        return self
+
+    def eliminar_auditado(self, *, usuario, origen=auditoria.ORIGEN_MANUAL):
+        """Elimina la calificación dejando un evento ELIMINAR en la bitácora.
+
+        Si la calificación está incluida en un reporte, la PROTECT de
+        ReporteCalificacion lanza ProtectedError y no queda ni el borrado ni
+        el evento.
+        """
+        with transaction.atomic():
+            calificacion_id = self.pk
+            anterior = auditoria.instantanea(self)
+            _registrar_o_revertir(
+                usuario,
+                auditoria.ELIMINAR,
+                origen,
+                calificacion_id=calificacion_id,
+                anterior=anterior,
+                nuevo=None,
+            )
+            self.delete()
+
+
+def _registrar_o_revertir(usuario, accion, origen, **datos):
+    """Registra el evento; si falla lanza ErrorAuditoria (revierte la transacción)."""
+    try:
+        auditoria.registrar_evento(usuario, accion, origen, **datos)
+    except Exception as exc:
+        raise auditoria.ErrorAuditoria(
+            "No se pudo auditar la operación, no se guardó nada"
+        ) from exc
 
 
 class MontoCalificacion(Trazabilidad):
@@ -157,19 +260,18 @@ class FactorCalificacion(Trazabilidad):
                 condition=Q(valor__gte=0) & Q(valor__lte=1),
                 name="ck_factor_valor_0_1",
             ),
+            # RN-06: los factores van del 8 al 37
+            models.CheckConstraint(
+                condition=Q(numero_factor__gte=8) & Q(numero_factor__lte=37),
+                name="ck_factor_numero_8_37",
+            ),
         ]
 
 
-# Úsala antes de guardar una calificación (manual o importada).
+# Envoltorio compatible: la lógica vive en validadores.validar_factores.
 # factores es un diccionario: {numero_factor: valor}
 def validar_suma_factores(factores):
-    suma = Decimal("0")
-    for numero, valor in factores.items():
-        if numero >= 8 and numero <= 16:
-            suma = suma + Decimal(str(valor))
-
-    if suma > 1:
-        raise ValidationError("La suma de los factores 8 al 16 no puede ser mayor a 1.")
+    validar_factores(factores)
 
 
 class ReporteTributario(Trazabilidad):
@@ -183,7 +285,9 @@ class ReporteTributario(Trazabilidad):
     periodo = models.PositiveSmallIntegerField()
     formato = models.CharField(max_length=10)
     fecha_generacion = models.DateTimeField(auto_now_add=True)
-    rut_inversionista = models.CharField(max_length=12, blank=True)
+    rut_inversionista = models.CharField(
+        max_length=12, blank=True, validators=[validar_rut]
+    )
     corredora = models.ForeignKey(
         Corredora, on_delete=models.PROTECT, related_name="reportes"
     )

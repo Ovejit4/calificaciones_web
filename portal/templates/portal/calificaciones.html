@@ -6,10 +6,12 @@
     <header class="page-head">
       <div>
         <h1 id="titulo-consulta">Calificaciones tributarias</h1>
-        <p class="sub">Busca y consulta los factores disponibles en la muestra.</p>
+        <p class="sub">Busca, ingresa y mantiene las calificaciones de tu ámbito.</p>
       </div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      {% if puede_escribir %}<a class="button" href="{% url 'calificacion_nueva' %}">Nueva calificación</a>{% endif %}
     </header>
+
+    {% if aviso %}<p class="alert success" role="status">{{ aviso }}</p>{% endif %}
 
     <form class="filter-grid" method="get" action="{% url 'calificaciones' %}">
       {% for campo in formulario %}
@@ -29,10 +31,10 @@
       <p class="alert error">Corrige los filtros indicados para realizar la consulta.</p>
     {% elif registros %}
       <p class="result-summary">{{ registros|length }} {% if registros|length == 1 %}resultado{% else %}resultados{% endif %}</p>
-      <div class="table-wrap" role="region" aria-label="Calificaciones de demostración" tabindex="0">
+      <div class="table-wrap" role="region" aria-label="Calificaciones tributarias" tabindex="0">
         <table>
           <thead>
-            <tr><th scope="col">Ejercicio</th><th scope="col">Instrumento</th><th scope="col">Secuencia</th><th scope="col">Mercado</th><th scope="col">Origen</th><th scope="col">Corredora</th><th scope="col">Fuente</th><th scope="col">Factor 8</th><th scope="col">Factor 9</th><th scope="col">Estado</th></tr>
+            <tr><th scope="col">Ejercicio</th><th scope="col">Instrumento</th><th scope="col">Secuencia</th><th scope="col">Mercado</th><th scope="col">Origen</th><th scope="col">Corredora</th><th scope="col">Fuente</th><th scope="col">Factor 8</th><th scope="col">Factor 9</th><th scope="col">Estado</th>{% if puede_escribir %}<th scope="col">Acciones</th>{% endif %}</tr>
           </thead>
           <tbody>
             {% for registro in registros %}
@@ -41,20 +43,25 @@
                 <th scope="row">{{ registro.instrumento }}</th>
                 <td>{{ registro.secuencia }}</td>
                 <td>{{ registro.mercado }}</td>
-                <td>{{ registro.origen }}</td>
+                <td>{{ registro.get_origen_display }}</td>
                 <td>{{ registro.corredora }}</td>
                 <td>{{ registro.fuente }}</td>
-                <td>{{ registro.factor_8|floatformat:"8" }}</td>
-                <td>{{ registro.factor_9|floatformat:"8" }}</td>
+                <td>{% if registro.factor_8 is not None %}{{ registro.factor_8|floatformat:"8" }}{% else %}—{% endif %}</td>
+                <td>{% if registro.factor_9 is not None %}{{ registro.factor_9|floatformat:"8" }}{% else %}—{% endif %}</td>
                 <td><span class="tag {{ registro.estado_clase }}">{{ registro.estado_texto }}</span></td>
+                {% if puede_escribir %}
+                  <td>
+                    <a href="{% url 'calificacion_editar' registro.pk %}" aria-label="Editar {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Editar</a>
+                    · <a href="{% url 'calificacion_eliminar' registro.pk %}" aria-label="Eliminar {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Eliminar</a>
+                  </td>
+                {% endif %}
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
     {% else %}
-      <p class="result-summary">No hay calificaciones de demostración para estos filtros.</p>
+      <p class="result-summary">No hay calificaciones para estos filtros.</p>
     {% endif %}
-    <p class="muted">Edición y eliminación pendientes.</p>
   </section>
 {% endblock %}

@@ -1,30 +1,39 @@
-from django.test import SimpleTestCase
+from django.conf import settings
+from django.test import TestCase
 from django.urls import reverse
 
+from calificaciones.models import CalificacionTributaria, Corredora
+from calificaciones.sesion_pruebas import crear_usuario, iniciar_sesion
 
-class AccesoDemostracionTests(SimpleTestCase):
-    def test_acceso_muestra_credenciales_inhabilitadas(self):
+
+class AccesoTests(TestCase):
+    def test_acceso_muestra_formulario_de_ingreso(self):
         ruta = reverse("acceso")
         respuesta = self.client.get(ruta)
         self.assertTemplateUsed(respuesta, "portal/acceso.html")
-        for texto in ("Ingresa a tu cuenta", "Pantalla de demostración", "RUT", "Contraseña", "Ingresar"):
+        for texto in ("Ingresa a tu cuenta", "Rol", "Correo", "Contraseña", "Ingresar"):
             self.assertContains(respuesta, texto)
-        self.assertContains(respuesta, " disabled ", count=3)
-        self.assertNotContains(respuesta, "<form")
-        self.assertFalse(respuesta.cookies)
+        self.assertContains(respuesta, f'<form method="post" action="{reverse("ingresar")}">')
+        self.assertContains(respuesta, 'name="csrfmiddlewaretoken"')
+        for campo in ('name="rol"', 'name="correo"', 'name="contrasena"'):
+            self.assertContains(respuesta, campo)
+        for rol in ("ADMIN", "ANALISTA", "CORREDOR", "AUDITOR"):
+            self.assertContains(respuesta, f'<option value="{rol}">')
+        self.assertNotContains(respuesta, "Ver demostración")
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, respuesta.cookies)
         self.assertEqual(self.client.head(ruta).status_code, 200)
         self.assertEqual(self.client.post(ruta).status_code, 405)
 
-    def test_acceso_enlaza_al_inicio_sin_crear_sesion(self):
-        acceso = self.client.get(reverse("acceso"))
-        self.assertContains(acceso, "Ver demostración")
-        self.assertContains(acceso, f'href="{reverse("inicio")}"')
-        inicio = self.client.get(reverse("inicio"))
-        self.assertContains(inicio, "Resumen operativo")
-        self.assertFalse(inicio.cookies)
+    def test_inicio_exige_sesion_y_acceso_redirige_si_ya_ingreso(self):
+        self.assertRedirects(self.client.get(reverse("inicio")), reverse("acceso"))
+        iniciar_sesion(self.client, crear_usuario("ADMIN"))
+        self.assertRedirects(self.client.get(reverse("acceso")), reverse("inicio"))
 
 
-class PortalDemostracionTests(SimpleTestCase):
+class PortalDemostracionTests(TestCase):
+    def setUp(self):
+        iniciar_sesion(self.client, crear_usuario("ADMIN"))
+
     def test_navegacion_compartida_y_pagina_activa(self):
         rutas = (
             "inicio", "calificaciones", "carga", "declaraciones", "reportes", "usuarios", "corredoras",
@@ -39,38 +48,59 @@ class PortalDemostracionTests(SimpleTestCase):
                 self.assertContains(respuesta, f'aria-current="page" href="{reverse(activa)}"')
                 for destino in rutas:
                     self.assertContains(respuesta, f'href="{reverse(destino)}"')
-                self.assertContains(respuesta, f'href="{reverse("acceso")}"')
+                self.assertNotContains(respuesta, f'href="{reverse("acceso")}"')
 
-    def test_inicio_muestra_conteos_de_la_muestra_y_enlace_filtrado(self):
+    def crear_calificaciones(self):
+        corredora_a = Corredora.objects.get(rut="76000000-0")
+        corredora_b = Corredora.objects.create(rut="77000000-0", razon_social="Corredora B", mercado="Lima")
+        base = {"rut_inversionista": "11111111-1", "origen": "CORREDOR"}
+        CalificacionTributaria.objects.create(
+            corredora=corredora_a, ejercicio=2025, mercado="Santiago", instrumento="INST-A",
+            secuencia=101, estado="DECLARADO", **base,
+        )
+        CalificacionTributaria.objects.create(
+            corredora=corredora_b, ejercicio=2025, mercado="Lima", instrumento="INST-B",
+            secuencia=102, estado="EN_REVISION", **base,
+        )
+        CalificacionTributaria.objects.create(
+            corredora=corredora_b, ejercicio=2024, mercado="Lima", instrumento="INST-D",
+            secuencia=104, estado="EN_REVISION", **base,
+        )
+        return corredora_a, corredora_b
+
+    def test_inicio_muestra_conteos_reales_y_enlace_filtrado(self):
+        self.crear_calificaciones()
         respuesta = self.client.get("/")
         self.assertContains(respuesta, "Resumen operativo")
-        self.assertContains(respuesta, "Datos ficticios de demostración")
-        self.assertContains(respuesta, 'href="/calificaciones/?estado=en-revision"')
-        self.assertEqual(respuesta.context["total"], 4)
+        self.assertNotContains(respuesta, "Datos ficticios de demostración")
+        self.assertContains(respuesta, 'href="/calificaciones/?estado=EN_REVISION"')
+        self.assertEqual(respuesta.context["total"], 3)
         self.assertEqual(respuesta.context["en_revision"], 2)
 
     def test_consulta_muestra_tabla_y_combina_todos_los_filtros(self):
+        _, corredora_b = self.crear_calificaciones()
         ruta = reverse("calificaciones")
         respuesta = self.client.get(ruta)
-        self.assertContains(respuesta, "Datos ficticios de demostración")
-        self.assertContains(respuesta, "4 resultados")
-        self.assertContains(respuesta, "<td>000102</td>", html=True)
+        self.assertNotContains(respuesta, "Datos ficticios de demostración")
+        self.assertContains(respuesta, "3 resultados")
+        self.assertContains(respuesta, "<td>102</td>", html=True)
         filtrada = self.client.get(ruta, {
-            "ejercicio": "2025", "mercado": "Lima", "origen": "Corredor",
-            "corredora": "Corredora Demo B", "estado": "en-revision",
+            "ejercicio": "2025", "mercado": "Lima", "origen": "CORREDOR",
+            "corredora": str(corredora_b.pk), "estado": "EN_REVISION",
         })
         self.assertContains(filtrada, "1 resultado")
-        self.assertContains(filtrada, "FICTICIO-B")
-        self.assertNotContains(filtrada, "FICTICIO-A")
-        self.assertNotContains(filtrada, "FICTICIO-D")
+        self.assertContains(filtrada, "INST-B")
+        self.assertNotContains(filtrada, "INST-A")
+        self.assertNotContains(filtrada, "INST-D")
 
     def test_consulta_distingue_filtros_sin_resultados_e_invalidos(self):
+        self.crear_calificaciones()
         ruta = reverse("calificaciones")
-        sin_resultados = self.client.get(ruta, {"mercado": "Lima", "estado": "declarado"})
-        self.assertContains(sin_resultados, "No hay calificaciones de demostración para estos filtros.")
+        sin_resultados = self.client.get(ruta, {"mercado": "Lima", "estado": "DECLARADO"})
+        self.assertContains(sin_resultados, "No hay calificaciones para estos filtros.")
         invalida = self.client.get(ruta, {"estado": "inventado"})
         self.assertContains(invalida, "Corrige los filtros indicados")
-        self.assertNotContains(invalida, "FICTICIO")
+        self.assertNotContains(invalida, "INST-")
 
     def test_inicio_y_consulta_solo_admiten_lectura(self):
         for destino in ("inicio", "calificaciones", "declaraciones", "reportes"):

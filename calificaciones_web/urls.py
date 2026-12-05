@@ -1,14 +1,22 @@
 from django.urls import path
 
+from calificaciones.acceso import ingresar
+from calificaciones.permisos import salir
+from calificaciones.vistas_mantenedor import (
+    calificacion_editar, calificacion_eliminar, calificacion_nueva, calificaciones,
+)
 from cargas.views import prevalidar_carga
 from portal import modulos, operacion
-from portal.views import acceso, calificaciones, declaraciones, inicio, reportes
+from portal.views import acceso, declaraciones, inicio, reportes
 
 
 urlpatterns = [
     path("", inicio, name="inicio"),
     path("acceso/", acceso, name="acceso"),
     path("calificaciones/", calificaciones, name="calificaciones"),
+    path("calificaciones/nueva/", calificacion_nueva, name="calificacion_nueva"),
+    path("calificaciones/<int:pk>/editar/", calificacion_editar, name="calificacion_editar"),
+    path("calificaciones/<int:pk>/eliminar/", calificacion_eliminar, name="calificacion_eliminar"),
     path("carga/", prevalidar_carga, name="carga"),
     path("declaraciones/", declaraciones, name="declaraciones"),
     path("reportes/", reportes, name="reportes"),
@@ -18,8 +26,6 @@ urlpatterns = [
     path("alertas/", operacion.alertas, name="alertas"),
     path("bitacora/", operacion.bitacora, name="bitacora"),
     path("respaldos/", operacion.respaldos, name="respaldos"),
+    path("ingresar/", ingresar, name="ingresar"),
+    path("salir/", salir, name="salir"),
 ]
-from django.urls import path
-from calificaciones.acceso import ingresar
-
-urlpatterns += [path("ingresar/", ingresar, name="ingresar")]

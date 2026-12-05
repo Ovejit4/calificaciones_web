@@ -1,35 +1,12 @@
-from collections import Counter
-
 from django import forms
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
-from .demostracion import CALIFICACIONES, ESTADOS
+from calificaciones.forms import ESTADOS_CALIFICACION
+from calificaciones.permisos import olvidar_sesion_iniciada, sesion_expirada, usuario_vigente
+from calificaciones.vistas_mantenedor import conteos_por_estado
+
 from .tributario_demo import DECLARACIONES, DESCARGAS, DOCUMENTOS, ESTADOS_DECLARACION, FORMATOS, PERIODOS
-
-
-def opciones_filtro(atributo):
-    valores = sorted({getattr(registro, atributo) for registro in CALIFICACIONES})
-    return [(str(valor), str(valor)) for valor in valores]
-
-
-class FormularioConsulta(forms.Form):
-    ejercicio = forms.ChoiceField(
-        label="Ejercicio", required=False, choices=[("", "Todos"), *opciones_filtro("ejercicio")],
-    )
-    mercado = forms.ChoiceField(
-        label="Mercado", required=False, choices=[("", "Todos"), *opciones_filtro("mercado")],
-    )
-    origen = forms.ChoiceField(
-        label="Origen", required=False, choices=[("", "Todos"), *opciones_filtro("origen")],
-    )
-    corredora = forms.ChoiceField(
-        label="Corredora", required=False, choices=[("", "Todas"), *opciones_filtro("corredora")],
-    )
-    estado = forms.ChoiceField(
-        label="Estado", required=False,
-        choices=[("", "Todos"), *((clave, texto) for clave, (texto, _) in ESTADOS.items())],
-    )
 
 
 class FiltrosDeclaraciones(forms.Form):
@@ -54,32 +31,30 @@ class SeleccionReporte(forms.Form):
 
 @require_safe
 def acceso(request):
-    return render(request, "portal/acceso.html")
+    if usuario_vigente(request):
+        return redirect("inicio")
+    errores = {
+        "credenciales": "Credenciales inválidas",
+        "perfil": "No tiene acceso con el perfil seleccionado",
+    }
+    mensaje = errores.get(request.GET.get("error"))
+    expirada = sesion_expirada(request)
+    if expirada and not mensaje:
+        mensaje = "Sesión expirada, ingrese nuevamente"
+    respuesta = render(request, "portal/acceso.html", {"mensaje": mensaje})
+    if expirada:
+        olvidar_sesion_iniciada(respuesta)
+    return respuesta
 
 
 @require_safe
 def inicio(request):
-    conteos = Counter(registro.estado for registro in CALIFICACIONES)
+    # Conteos reales dentro del ámbito del usuario (RF-58).
+    total, conteos = conteos_por_estado(request.usuario)
     return render(request, "portal/inicio.html", {
-        "total": len(CALIFICACIONES),
-        "indicadores": [(clave, texto, conteos[clave]) for clave, (texto, _) in ESTADOS.items()],
-        "en_revision": conteos["en-revision"],
-    })
-
-
-@require_safe
-def calificaciones(request):
-    formulario = FormularioConsulta(request.GET)
-    registros = []
-    if formulario.is_valid():
-        filtros = [(campo, valor) for campo, valor in formulario.cleaned_data.items() if valor]
-        registros = [
-            registro for registro in CALIFICACIONES
-            if all(str(getattr(registro, campo)) == valor for campo, valor in filtros)
-        ]
-    return render(request, "portal/calificaciones.html", {
-        "formulario": formulario,
-        "registros": registros,
+        "total": total,
+        "indicadores": [(clave, texto, conteos[clave]) for clave, (texto, _) in ESTADOS_CALIFICACION.items()],
+        "en_revision": conteos["EN_REVISION"],
     })
 
 

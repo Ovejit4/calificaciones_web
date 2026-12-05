@@ -21,9 +21,9 @@
       <h1 id="acceso-titulo">Ingresa a tu cuenta</h1>
       <p class="acceso-policy">Tu sesión se cierra tras 15 minutos sin actividad.</p>
 
-      {% if request.GET.error %}
+      {% if mensaje %}
         <div class="acceso-alert" role="alert">
-          <p>Credenciales inválidas</p>
+          <p>{{ mensaje }}</p>
         </div>
       {% endif %}
 
@@ -53,7 +53,6 @@
 
         <div class="acceso-actions">
           <button class="acceso-button" type="submit">Ingresar</button>
-          <a class="acceso-button acceso-button-secondary" href="{% url 'inicio' %}">Ver demostración</a>
         </div>
       </form>
     </section>

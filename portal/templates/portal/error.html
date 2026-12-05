@@ -1,0 +1,28 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Error{% endblock %} | NUAM</title>
+  <link rel="stylesheet" href="{% static 'portal/acceso.css' %}">
+</head>
+<body>
+  <main class="acceso-page">
+    <section class="acceso-card" aria-labelledby="error-titulo">
+      <header class="acceso-brand" aria-label="NUAM Calificaciones tributarias">
+        <span class="acceso-brand-mark" aria-hidden="true">N</span>
+        <div class="acceso-brand-text">
+          <p class="acceso-brand-name">NUAM</p>
+          <p class="acceso-brand-sub">Calificaciones tributarias</p>
+        </div>
+      </header>
+      <h1 id="error-titulo">{% block encabezado %}{% endblock %}</h1>
+      <p class="acceso-policy">{% block detalle %}{% endblock %}</p>
+      <div class="acceso-actions">
+        <a class="acceso-button" href="{% url 'inicio' %}">Volver al inicio</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

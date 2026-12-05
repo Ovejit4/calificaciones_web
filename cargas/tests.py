@@ -1,13 +1,19 @@
 from urllib.parse import unquote
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, SimpleTestCase
+from django.test import Client, TestCase
 from django.urls import reverse
+
+from calificaciones.sesion_pruebas import crear_usuario, iniciar_sesion
 
 from .csv_carga import LIMITE_BYTES
 
 
-class PrevalidacionCSVTests(SimpleTestCase):
+class PrevalidacionCSVTests(TestCase):
+    def setUp(self):
+        self.usuario = crear_usuario("ANALISTA")
+        iniciar_sesion(self.client, self.usuario)
+
     def subir(self, contenido, nombre="prueba.csv"):
         return self.client.post(reverse("carga"), {
             "archivo": SimpleUploadedFile(nombre, contenido, content_type="text/csv"),
@@ -21,10 +27,12 @@ class PrevalidacionCSVTests(SimpleTestCase):
 
     def test_post_exige_csrf(self):
         cliente = Client(enforce_csrf_checks=True)
+        iniciar_sesion(cliente, self.usuario)
         self.assertEqual(cliente.post(reverse("carga")).status_code, 403)
 
     def test_formulario_permite_carga_con_token_csrf(self):
         cliente = Client(enforce_csrf_checks=True)
+        iniciar_sesion(cliente, self.usuario)
         cliente.get(reverse("carga"))
         respuesta = cliente.post(reverse("carga"), {
             "csrfmiddlewaretoken": cliente.cookies["csrftoken"].value,

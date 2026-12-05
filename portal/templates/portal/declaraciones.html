@@ -37,7 +37,7 @@
                 <td>{{ declaracion.cantidad }}</td>
                 <td><span class="tag {{ declaracion.estado_clase }}">{{ declaracion.estado_texto }}</span></td>
                 <td><time datetime="{{ declaracion.actualizada|date:'Y-m-d' }}">{{ declaracion.actualizada|date:"d-m-Y" }}</time></td>
-                <td><a href="{% url 'reportes' %}?reporte={{ declaracion.tipo }}&amp;periodo={{ declaracion.periodo|stringformat:'d' }}&amp;formato=excel" aria-label="Revisar {{ declaracion.documento }} del período {{ declaracion.periodo|stringformat:'d' }} en Reportes">Revisar reporte</a></td>
+                <td>{% if 'reportes' in paginas_permitidas %}<a href="{% url 'reportes' %}?reporte={{ declaracion.tipo }}&amp;periodo={{ declaracion.periodo|stringformat:'d' }}&amp;formato=excel" aria-label="Revisar {{ declaracion.documento }} del período {{ declaracion.periodo|stringformat:'d' }} en Reportes">Revisar reporte</a>{% else %}<span class="muted">No disponible</span>{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>

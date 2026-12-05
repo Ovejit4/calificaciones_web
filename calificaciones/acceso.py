@@ -1,13 +1,17 @@
 import json
+import logging
 import os
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .models import Usuario
+from .permisos import marcar_sesion_iniciada
+
+logger = logging.getLogger(__name__)
 
 
 # Pregunta a Supabase Auth si el correo y la contraseña son correctos.
@@ -16,7 +20,7 @@ def validar_en_supabase(correo, contrasena):
     url = os.environ.get("SUPABASE_URL", "").rstrip("/")
     clave = os.environ.get("SUPABASE_KEY", "")
     if not url or not clave:
-        print("Faltan las variables SUPABASE_URL o SUPABASE_KEY")
+        logger.error("Faltan las variables SUPABASE_URL o SUPABASE_KEY")
         return None
 
     datos = json.dumps({"email": correo, "password": contrasena}).encode()
@@ -29,9 +33,9 @@ def validar_en_supabase(correo, contrasena):
         with urlopen(peticion, timeout=10) as respuesta:
             return json.load(respuesta)["user"]["id"]
     except HTTPError as error:
-        print("Supabase rechazó el ingreso, código:", error.code)
+        logger.info("Supabase rechazó el ingreso, código: %s", error.code)
     except URLError as error:
-        print("No se pudo conectar con Supabase:", error.reason)
+        logger.error("No se pudo conectar con Supabase: %s", error.reason)
     return None
 
 
@@ -44,18 +48,19 @@ def ingresar(request):
     auth_id = validar_en_supabase(correo, contrasena)
     usuario = None
     if auth_id:
-        # El rol elegido debe coincidir con el guardado en la base de datos
-        usuario = Usuario.objects.filter(
-            auth_user_id=auth_id, rol=rol, is_active=True
-        ).first()
+        usuario = Usuario.objects.filter(auth_user_id=auth_id, is_active=True).first()
 
     if usuario is None:
-        # Vuelve a la pantalla de acceso mostrando el error
-        pagina = urlsplit(request.META.get("HTTP_REFERER", "")).path
-        pagina = "/" + pagina.lstrip("/")
-        return redirect(pagina + "?error=1")
+        return redirect(reverse("acceso") + "?error=credenciales")
+    if usuario.rol != rol:
+        # El rol elegido debe coincidir con el guardado en la base de datos (RF-02)
+        logger.info("Ingreso rechazado por perfil: usuario_id=%s rol_elegido=%s", usuario.id, rol)
+        return redirect(reverse("acceso") + "?error=perfil")
 
     request.session.flush()
     request.session["usuario_id"] = usuario.id
     request.session["rol"] = usuario.rol
-    return redirect("inicio")
+    logger.info("Ingreso correcto: usuario_id=%s rol=%s", usuario.id, usuario.rol)
+    respuesta = redirect("inicio")
+    marcar_sesion_iniciada(respuesta)
+    return respuesta
