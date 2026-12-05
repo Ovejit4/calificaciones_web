@@ -1,0 +1,36 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Eliminar calificación{% endblock %}
+
+{% block contenido %}
+  <section aria-labelledby="titulo-eliminar">
+    <header class="page-head">
+      <h1 id="titulo-eliminar">Eliminar calificación</h1>
+      <p class="sub">Esta acción no se puede deshacer y queda registrada en la bitácora.</p>
+    </header>
+
+    {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <dl class="resumen">
+          <dt>Corredora</dt><dd>{{ calificacion.corredora }}</dd>
+          <dt>Ejercicio</dt><dd>{{ calificacion.ejercicio|stringformat:"d" }}</dd>
+          <dt>Mercado</dt><dd>{{ calificacion.mercado }}</dd>
+          <dt>Instrumento</dt><dd>{{ calificacion.instrumento }}</dd>
+          <dt>Secuencia</dt><dd>{{ calificacion.secuencia }}</dd>
+          <dt>Origen</dt><dd>{{ calificacion.get_origen_display }}</dd>
+          <dt>Estado</dt><dd>{{ estado_texto }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <p>¿Confirmas que deseas eliminar esta calificación?</p>
+      <div class="d-flex flex-wrap gap-2">
+        {% if not error %}<button class="btn btn-danger" type="submit">Confirmar eliminación</button>{% endif %}
+        <a class="btn btn-outline-primary" href="{% url 'calificaciones' %}">Volver a calificaciones</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

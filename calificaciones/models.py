@@ -1,8 +1,11 @@
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
+from django.utils import timezone
+
+from . import auditoria
+from .validadores import MERCADO_MAX_CARACTERES, validar_factores, validar_rut
 
 
 # Opciones para los estados de archivos
@@ -11,6 +14,12 @@ ESTADOS_ARCHIVO = [
     ("COMPLETADO", "Completado"),
     ("FALLIDO", "Fallido"),
 ]
+
+
+def dominio(campo, opciones):
+    """Condición para una CheckConstraint: el campo solo admite las claves de
+    sus choices (M1: la base de datos también rechaza valores fuera del dominio)."""
+    return Q(**{f"{campo}__in": [clave for clave, _ in opciones]})
 
 
 # Clase base: no crea tabla. Las demás clases heredan estos 4 campos.
@@ -29,7 +38,7 @@ class Trazabilidad(models.Model):
 
 
 class Corredora(Trazabilidad):
-    rut = models.CharField(max_length=12, unique=True)
+    rut = models.CharField(max_length=12, unique=True, validators=[validar_rut])
     razon_social = models.CharField(max_length=150)
     mercado = models.CharField(max_length=50)
 
@@ -40,17 +49,20 @@ class Corredora(Trazabilidad):
         return self.razon_social
 
 
+ROLES_USUARIO = [
+    ("ADMIN", "Administrador"),
+    ("ANALISTA", "Analista"),
+    ("CORREDOR", "Corredor"),
+    ("AUDITOR", "Auditor"),
+]
+
+
 class Usuario(Trazabilidad):
-    ROLES = [
-        ("ADMIN", "Administrador"),
-        ("ANALISTA", "Analista"),
-        ("CORREDOR", "Corredor"),
-        ("AUDITOR", "Auditor"),
-    ]
+    ROLES = ROLES_USUARIO
 
     # Es el id de auth.users (Supabase). La clave foránea se crea con SQL.
     auth_user_id = models.UUIDField(unique=True)
-    rut = models.CharField(max_length=12, unique=True)
+    rut = models.CharField(max_length=12, unique=True, validators=[validar_rut])
     nombre = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
     rol = models.CharField(max_length=10, choices=ROLES)
@@ -58,12 +70,47 @@ class Usuario(Trazabilidad):
         Corredora, on_delete=models.PROTECT, related_name="usuarios"
     )
     is_active = models.BooleanField(default=True)
+    # RF-51: bloqueo manual del Administrador (dura hasta que lo desbloquee).
+    bloqueado = models.BooleanField(default=False)
+    # RF-04 / D-13: intentos fallidos consecutivos y bloqueo temporal.
+    intentos_fallidos = models.PositiveSmallIntegerField(default=0)
+    bloqueado_hasta = models.DateTimeField(null=True, blank=True)
+
+    ESTADO_ACTIVO = "activo"
+    ESTADO_BLOQUEADO = "bloqueado"
+    ESTADO_INACTIVO = "inactivo"
+    ESTADOS = [
+        (ESTADO_ACTIVO, "Activo"),
+        (ESTADO_BLOQUEADO, "Bloqueado"),
+        (ESTADO_INACTIVO, "Inactivo"),
+    ]
 
     class Meta:
         db_table = "usuario"
+        constraints = [
+            models.CheckConstraint(condition=dominio("rol", ROLES_USUARIO), name="ck_usuario_rol"),
+        ]
 
     def __str__(self):
         return f"{self.nombre} ({self.rol})"
+
+    def esta_bloqueado(self, ahora=None):
+        """Bloqueo manual o temporal (por intentos fallidos) vigente."""
+        if self.bloqueado:
+            return True
+        ahora = ahora or timezone.now()
+        return self.bloqueado_hasta is not None and self.bloqueado_hasta > ahora
+
+    @property
+    def estado(self):
+        if not self.is_active:
+            return self.ESTADO_INACTIVO
+        if self.esta_bloqueado():
+            return self.ESTADO_BLOQUEADO
+        return self.ESTADO_ACTIVO
+
+    def get_estado_display(self):
+        return dict(self.ESTADOS)[self.estado]
 
 
 class ArchivoImportacion(Trazabilidad):
@@ -77,16 +124,28 @@ class ArchivoImportacion(Trazabilidad):
 
     class Meta:
         db_table = "archivo_importacion"
+        constraints = [
+            models.CheckConstraint(condition=dominio("estado", ESTADOS_ARCHIVO), name="ck_archivo_estado"),
+        ]
 
     def __str__(self):
         return self.ruta_storage
 
 
+ORIGENES_CALIFICACION = [
+    ("CORREDOR", "Corredor"),
+    ("BOLSA", "Bolsa"),
+]
+# M1: estados de una calificación (el mantenedor, la carga y las alertas solo usan estos).
+ESTADOS_CALIFICACION = [
+    ("PENDIENTE", "Pendiente"),
+    ("EN_REVISION", "En revisión"),
+    ("DECLARADO", "Declarado"),
+]
+
+
 class CalificacionTributaria(Trazabilidad):
-    ORIGENES = [
-        ("CORREDOR", "Corredor"),
-        ("BOLSA", "Bolsa"),
-    ]
+    ORIGENES = ORIGENES_CALIFICACION
 
     corredora = models.ForeignKey(
         Corredora, on_delete=models.PROTECT, related_name="calificaciones"
@@ -94,10 +153,10 @@ class CalificacionTributaria(Trazabilidad):
     ejercicio = models.PositiveSmallIntegerField()
     instrumento = models.CharField(max_length=50)
     secuencia = models.IntegerField()
-    mercado = models.CharField(max_length=50)
+    mercado = models.CharField(max_length=MERCADO_MAX_CARACTERES)
     origen = models.CharField(max_length=10, choices=ORIGENES)
     estado = models.CharField(max_length=20)
-    rut_inversionista = models.CharField(max_length=12)
+    rut_inversionista = models.CharField(max_length=12, validators=[validar_rut])
     archivo_origen = models.ForeignKey(
         ArchivoImportacion,
         on_delete=models.PROTECT,
@@ -114,10 +173,110 @@ class CalificacionTributaria(Trazabilidad):
                 fields=["corredora", "ejercicio", "mercado", "instrumento", "secuencia", "origen"],
                 name="uq_calificacion_negocio",
             ),
+            models.CheckConstraint(condition=dominio("origen", ORIGENES_CALIFICACION), name="ck_calificacion_origen"),
+            models.CheckConstraint(condition=dominio("estado", ESTADOS_CALIFICACION), name="ck_calificacion_estado"),
         ]
 
     def __str__(self):
         return f"{self.instrumento} {self.ejercicio} ({self.origen})"
+
+    def _sincronizar(self, modelo, campo_numero, valores, usuario):
+        """Crea, actualiza o (con valor None) elimina filas de factores o montos."""
+        borrar = [numero for numero, valor in valores.items() if valor is None]
+        if borrar:
+            modelo.objects.filter(calificacion=self, **{f"{campo_numero}__in": borrar}).delete()
+        for numero, valor in valores.items():
+            if valor is None:
+                continue
+            valor = Decimal(str(valor))
+            modelo.objects.update_or_create(
+                calificacion=self,
+                **{campo_numero: numero},
+                defaults={"valor": valor, "actualizado_por": usuario},
+                create_defaults={"valor": valor, "creado_por": usuario, "actualizado_por": usuario},
+            )
+
+    def guardar_con_factores(self, factores, montos=None, *, usuario, origen=auditoria.ORIGEN_MANUAL, referencia=None):
+        """Guarda la calificación con sus factores y montos de forma atómica.
+
+        factores: {numero_factor: valor}; montos: {numero_monto: valor} u omitido.
+        Un valor None elimina ese factor o monto.
+        usuario: Usuario que realiza la operación (obligatorio, RF-34).
+        origen: origen del cambio para la bitácora (ver constantes en auditoria).
+        referencia: datos extra para valor_nuevo de la bitácora (por ejemplo
+        {"version_de_bolsa_id": 12} al crear una versión de un registro BOLSA).
+        Si alguna validación o restricción falla, o no se puede registrar el
+        evento de auditoría (RF-36), no queda nada guardado.
+        """
+        with transaction.atomic():
+            anterior = None
+            creando = self.pk is None
+            if not creando:
+                guardada = (
+                    CalificacionTributaria.objects.select_for_update()
+                    .filter(pk=self.pk)
+                    .first()
+                )
+                if guardada is None:
+                    creando = True
+                else:
+                    anterior = auditoria.instantanea(guardada)
+
+            # Un valor None elimina ese factor o monto. Las reglas se validan
+            # sobre el conjunto final (lo guardado más los cambios), para que
+            # una actualización parcial no pueda dejar la suma por sobre 1.
+            factores_finales = {}
+            if not creando:
+                factores_finales = {
+                    f.numero_factor: f.valor for f in FactorCalificacion.objects.filter(calificacion_id=self.pk)
+                }
+            for numero, valor in factores.items():
+                if valor is None:
+                    factores_finales.pop(numero, None)
+                else:
+                    factores_finales[numero] = valor
+            validar_factores(factores_finales)
+            if creando:
+                self.creado_por = usuario
+            self.actualizado_por = usuario
+            self.save()
+            self._sincronizar(FactorCalificacion, "numero_factor", factores, usuario)
+            self._sincronizar(MontoCalificacion, "numero_monto", montos or {}, usuario)
+
+            _registrar_o_revertir(
+                usuario,
+                auditoria.CREAR if creando else auditoria.MODIFICAR,
+                origen,
+                calificacion_id=self.pk,
+                anterior=anterior,
+                nuevo={**auditoria.instantanea(self), **(referencia or {})},
+            )
+        return self
+
+    def eliminar_auditado(self, *, usuario, origen=auditoria.ORIGEN_MANUAL):
+        """Elimina la calificación dejando un evento ELIMINAR en la bitácora.
+
+        Si la calificación está incluida en un reporte, la PROTECT de
+        ReporteCalificacion lanza ProtectedError y no queda ni el borrado ni
+        el evento.
+        """
+        with transaction.atomic():
+            calificacion_id = self.pk
+            anterior = auditoria.instantanea(self)
+            _registrar_o_revertir(
+                usuario,
+                auditoria.ELIMINAR,
+                origen,
+                calificacion_id=calificacion_id,
+                anterior=anterior,
+                nuevo=None,
+            )
+            self.delete()
+
+
+def _registrar_o_revertir(usuario, accion, origen, **datos):
+    """Registra el evento; si falla lanza ErrorAuditoria (revierte la transacción)."""
+    auditoria.registrar_o_revertir(usuario, accion, origen, **datos)
 
 
 class MontoCalificacion(Trazabilidad):
@@ -157,33 +316,37 @@ class FactorCalificacion(Trazabilidad):
                 condition=Q(valor__gte=0) & Q(valor__lte=1),
                 name="ck_factor_valor_0_1",
             ),
+            # RN-06: los factores van del 8 al 37
+            models.CheckConstraint(
+                condition=Q(numero_factor__gte=8) & Q(numero_factor__lte=37),
+                name="ck_factor_numero_8_37",
+            ),
         ]
 
 
-# Úsala antes de guardar una calificación (manual o importada).
+# Envoltorio compatible: la lógica vive en validadores.validar_factores.
 # factores es un diccionario: {numero_factor: valor}
 def validar_suma_factores(factores):
-    suma = Decimal("0")
-    for numero, valor in factores.items():
-        if numero >= 8 and numero <= 16:
-            suma = suma + Decimal(str(valor))
+    validar_factores(factores)
 
-    if suma > 1:
-        raise ValidationError("La suma de los factores 8 al 16 no puede ser mayor a 1.")
+
+TIPOS_REPORTE = [
+    ("DJ1949", "DJ 1949"),
+    ("DJ1922", "DJ 1922"),
+    ("CERT70", "Certificado 70"),
+]
 
 
 class ReporteTributario(Trazabilidad):
-    TIPOS = [
-        ("DJ1949", "DJ 1949"),
-        ("DJ1922", "DJ 1922"),
-        ("CERT70", "Certificado 70"),
-    ]
+    TIPOS = TIPOS_REPORTE
 
     tipo = models.CharField(max_length=10, choices=TIPOS)
     periodo = models.PositiveSmallIntegerField()
     formato = models.CharField(max_length=10)
     fecha_generacion = models.DateTimeField(auto_now_add=True)
-    rut_inversionista = models.CharField(max_length=12, blank=True)
+    rut_inversionista = models.CharField(
+        max_length=12, blank=True, validators=[validar_rut]
+    )
     corredora = models.ForeignKey(
         Corredora, on_delete=models.PROTECT, related_name="reportes"
     )
@@ -199,9 +362,22 @@ class ReporteTributario(Trazabilidad):
 
     class Meta:
         db_table = "reporte_tributario"
+        constraints = [
+            models.CheckConstraint(condition=dominio("tipo", TIPOS_REPORTE), name="ck_reporte_tipo"),
+            models.CheckConstraint(
+                condition=dominio("estado_archivo", ESTADOS_ARCHIVO), name="ck_reporte_estado_archivo",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.tipo} - {self.periodo}"
+
+    # Texto corto de la columna "Formato" del historial (image25).
+    ETIQUETAS_FORMATO = {"CSV": "CSV", "XLSX": "Excel"}
+
+    @property
+    def etiqueta_formato(self):
+        return self.ETIQUETAS_FORMATO.get(self.formato, self.formato)
 
 
 class ReporteCalificacion(Trazabilidad):
@@ -224,8 +400,10 @@ class BitacoraAuditoria(models.Model):
     origen = models.CharField(max_length=30)
     valor_anterior = models.JSONField(null=True, blank=True)
     valor_nuevo = models.JSONField(null=True, blank=True)
+    # Sin usuario (None) en las operaciones automáticas, como el respaldo
+    # programado (informe 5.1): se muestran como "Sistema".
     usuario = models.ForeignKey(
-        Usuario, on_delete=models.PROTECT, related_name="eventos"
+        Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name="eventos"
     )
     # Referencia histórica SIN clave foránea (puede no existir ya la calificación)
     calificacion_id = models.BigIntegerField(null=True, blank=True)
@@ -237,3 +415,97 @@ class BitacoraAuditoria(models.Model):
         return f"{self.accion} - {self.fecha_hora}"
 
 
+
+
+ESTADOS_ALERTA = [
+    ("ABIERTA", "Abierta"),
+    ("VALIDADA", "Validada"),
+    ("CORREGIDA", "Corregida"),
+]
+
+
+class Alerta(Trazabilidad):
+    """Variación de un factor respecto del ejercicio anterior (RF-47 a RF-50)."""
+
+    ESTADOS = ESTADOS_ALERTA
+
+    calificacion = models.ForeignKey(
+        CalificacionTributaria, on_delete=models.CASCADE, related_name="alertas"
+    )
+    calificacion_anterior = models.ForeignKey(
+        CalificacionTributaria, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    numero_factor = models.PositiveSmallIntegerField()
+    valor_anterior = models.DecimalField(max_digits=9, decimal_places=8)
+    valor_actual = models.DecimalField(max_digits=9, decimal_places=8)
+    desviacion = models.DecimalField(max_digits=12, decimal_places=8)
+    estado = models.CharField(max_length=10, choices=ESTADOS, default="ABIERTA")
+    resuelta_por = models.ForeignKey(
+        "Usuario", on_delete=models.SET_NULL, null=True, blank=True, related_name="alertas_resueltas"
+    )
+    resuelta_en = models.DateTimeField(null=True, blank=True)
+    comentario = models.TextField(blank=True)
+    notificada_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "alerta"
+        indexes = [models.Index(fields=["estado"], name="ix_alerta_estado")]
+        constraints = [
+            models.CheckConstraint(condition=dominio("estado", ESTADOS_ALERTA), name="ck_alerta_estado"),
+        ]
+
+    def __str__(self):
+        return f"Alerta factor {self.numero_factor} de {self.calificacion_id}"
+
+
+# D6: etiquetas del informe (4.7 / 4.9). Los valores guardados no cambian.
+ESTADOS_RESPALDO = [
+    ("EN_CURSO", "En curso"),
+    ("COMPLETADO", "Correcto"),
+    ("FALLIDO", "Falló"),
+]
+ETIQUETA_FALLO_NOTIFICADO = "Falló · soporte notificado"
+TIPOS_RESPALDO = [
+    ("PROGRAMADO", "Programado"),
+    ("MANUAL", "Manual"),
+]
+
+
+class Respaldo(models.Model):
+    """Respaldo de los datos de la aplicación (RF-54 a RF-57)."""
+
+    ESTADOS = ESTADOS_RESPALDO
+    TIPOS = TIPOS_RESPALDO
+
+    fecha = models.DateTimeField(default=timezone.now)
+    tipo = models.CharField(max_length=10, choices=TIPOS)
+    estado = models.CharField(max_length=10, choices=ESTADOS, default="EN_CURSO")
+    ruta_storage = models.CharField(max_length=500, blank=True)
+    sha256 = models.CharField(max_length=64, blank=True)
+    tamano_bytes = models.BigIntegerField(default=0)
+    cifrado = models.CharField(max_length=60, blank=True)
+    detalle_error = models.TextField(blank=True)
+    solicitado_por = models.ForeignKey(
+        "Usuario", on_delete=models.SET_NULL, null=True, blank=True, related_name="respaldos"
+    )
+    # RF-56: True cuando el correo de alerta del fallo se envió a soporte.
+    soporte_notificado = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "respaldo"
+        ordering = ["-fecha"]
+        constraints = [
+            models.CheckConstraint(condition=dominio("estado", ESTADOS_RESPALDO), name="ck_respaldo_estado"),
+            models.CheckConstraint(condition=dominio("tipo", TIPOS_RESPALDO), name="ck_respaldo_tipo"),
+        ]
+
+    def __str__(self):
+        return f"Respaldo {self.fecha:%Y-%m-%d %H:%M} ({self.estado})"
+
+    @property
+    def etiqueta_estado(self):
+        """Texto para mostrar: "Correcto", "En curso", "Falló" o
+        "Falló · soporte notificado" (si se envió el correo a soporte)."""
+        if self.estado == "FALLIDO" and self.soporte_notificado:
+            return ETIQUETA_FALLO_NOTIFICADO
+        return self.get_estado_display()

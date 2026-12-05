@@ -1,61 +1,52 @@
-{% load static %}
+{% load estaticos %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Acceso | NUAM</title>
-  <link rel="stylesheet" href="{% static 'portal/acceso.css' %}">
+  {% include "portal/_tema_head.html" %}
+  <link rel="stylesheet" href="{% estatico 'portal/base.css' %}">
 </head>
 <body>
-  <main class="acceso-page">
-    <section class="acceso-card" aria-labelledby="acceso-titulo">
-      <header class="acceso-brand" aria-label="NUAM Calificaciones tributarias">
-        <span class="acceso-brand-mark" aria-hidden="true">N</span>
-        <div class="acceso-brand-text">
-          <p class="acceso-brand-name">NUAM</p>
-          <p class="acceso-brand-sub">Calificaciones tributarias</p>
-        </div>
-      </header>
+  <div class="acceso-barra">{% include "portal/_boton_tema.html" %}</div>
+  <main class="acceso-page container">
+    <section class="card acceso-card" aria-labelledby="acceso-titulo">
+      <div class="card-body">
+        <header class="brand mb-4 px-0" aria-label="NUAM Calificaciones tributarias">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          <div class="brand-text">NUAM<small>Calificaciones tributarias</small></div>
+        </header>
 
-      <h1 id="acceso-titulo">Ingresa a tu cuenta</h1>
-      <p class="acceso-policy">Tu sesión se cierra tras 15 minutos sin actividad.</p>
+        <h1 id="acceso-titulo" class="acceso-titulo">Ingresa a tu cuenta</h1>
+        <div class="alert alert-info">Tu sesión se cierra tras 15 minutos sin actividad.</div>
 
-      {% if request.GET.error %}
-        <div class="acceso-alert" role="alert">
-          <p>Credenciales inválidas</p>
-        </div>
-      {% endif %}
+        <form method="post" action="{% url 'ingresar' %}">
+          {% csrf_token %}
 
-      <form method="post" action="{% url 'ingresar' %}">
-        {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label" for="rut">RUT</label>
+            <input class="form-control" id="rut" name="rut" type="text" inputmode="text" autocomplete="username" placeholder="12.345.678-5" maxlength="12" spellcheck="false" aria-describedby="acceso-ayuda">
+          </div>
 
-        <div class="acceso-field">
-          <label class="acceso-label" for="rol">Rol</label>
-          <select class="acceso-input" id="rol" name="rol" required style="width: 100%;">
-            <option value="">Selecciona tu rol</option>
-            <option value="ADMIN">Administrador</option>
-            <option value="ANALISTA">Analista</option>
-            <option value="CORREDOR">Corredor</option>
-            <option value="AUDITOR">Auditor</option>
-          </select>
-        </div>
+          <div class="mb-3">
+            <label class="form-label" for="correo">Correo</label>
+            <input class="form-control" id="correo" name="correo" type="email" autocomplete="email" placeholder="nombre@correo.cl" maxlength="254" spellcheck="false" aria-describedby="acceso-ayuda">
+            <div class="form-text" id="acceso-ayuda">Ingresa tu RUT o tu correo (basta uno; si escribes ambos, se usa el RUT).</div>
+          </div>
 
-        <div class="acceso-field">
-          <label class="acceso-label" for="correo">Correo</label>
-          <input class="acceso-input" id="correo" name="correo" type="email" autocomplete="username" placeholder="nombre@correo.cl" required>
-        </div>
+          <div class="mb-3">
+            <label class="form-label" for="contrasena">Contraseña</label>
+            <input class="form-control{% if mensaje == "Credenciales inválidas" %} is-invalid{% endif %}" id="contrasena" name="contrasena" type="password" autocomplete="current-password" required{% if mensaje == "Credenciales inválidas" %} aria-invalid="true" aria-describedby="acceso-error"{% endif %}>
+          </div>
 
-        <div class="acceso-field">
-          <label class="acceso-label" for="contrasena">Contraseña</label>
-          <input class="acceso-input" id="contrasena" name="contrasena" type="password" autocomplete="current-password" required>
-        </div>
+          {% if mensaje %}
+            <div class="alert alert-danger" role="alert" id="acceso-error">{{ mensaje }}</div>
+          {% endif %}
 
-        <div class="acceso-actions">
-          <button class="acceso-button" type="submit">Ingresar</button>
-          <a class="acceso-button acceso-button-secondary" href="{% url 'inicio' %}">Ver demostración</a>
-        </div>
-      </form>
+          <button class="btn btn-primary w-100 mt-2" type="submit">Ingresar</button>
+        </form>
+      </div>
     </section>
   </main>
 </body>

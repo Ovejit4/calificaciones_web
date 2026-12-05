@@ -1,27 +1,35 @@
 {% extends "portal/base.html" %}
-{% block titulo %}Corredoras y aislamiento de datos{% endblock %}
+{% block titulo %}Corredoras{% endblock %}
 {% block contenido %}
-  <section class="panel" aria-labelledby="titulo-corredoras">
+  <section aria-labelledby="titulo-corredoras">
     <header class="page-head">
-      <div><h1 id="titulo-corredoras">Corredoras y aislamiento de datos</h1><p class="sub">Consulta los registros propios y priorizados de la muestra.</p></div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <h1 id="titulo-corredoras">Corredoras</h1>
+      <p class="sub">Registra y edita corredoras, y consulta sus calificaciones propias y las priorizadas sobre Bolsa. Cada corredora solo ve sus propios registros.</p>
     </header>
-    {% include "portal/filtros_modulo.html" with ruta_filtros="corredoras" %}
+    {% if aviso %}<p class="alert alert-success" role="status">{{ aviso }}</p>{% endif %}
+    {% include "portal/filtros_modulo.html" with ruta_filtros="corredoras" ruta_nuevo="corredora_nueva" texto_nuevo="Nueva corredora" %}
     {% if registros %}
-      <div class="table-wrap" role="region" aria-label="Corredoras de demostración" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">ID</th><th scope="col">Razón social</th><th scope="col">RUT</th><th scope="col">Mercado</th><th scope="col">Registros propios</th><th scope="col">Priorizados sobre Bolsa</th><th scope="col">Aislamiento</th></tr></thead>
-          <tbody>{% for corredora in registros %}
-            <tr>
-              <td>{{ corredora.codigo }}</td><th scope="row">{{ corredora.nombre }}</th><td>{{ corredora.rut }}</td><td>{{ corredora.mercado }}</td>
-              <td>{{ corredora.propios }}</td><td>{{ corredora.priorizados }}</td><td><span class="tag">Ejemplo aislado</span></td>
-            </tr>
-          {% endfor %}</tbody>
-        </table>
+      <p class="resumen-resultados">{{ registros|length }} {% if registros|length == 1 %}corredora{% else %}corredoras{% endif %}</p>
+      <div class="card tabla-card">
+        <div class="table-responsive" role="region" aria-label="Corredoras" tabindex="0">
+          <table class="table table-hover align-middle">
+            <thead><tr><th scope="col">Razón social</th><th scope="col">RUT</th><th scope="col">Mercado</th><th scope="col" class="num">Usuarios</th><th scope="col" class="num">Calificaciones propias</th><th scope="col" class="num">Priorizadas sobre Bolsa</th><th scope="col">Acciones</th></tr></thead>
+            <tbody>{% for corredora in registros %}
+              <tr>
+                <th scope="row">{{ corredora.razon_social }}</th><td>{{ corredora.rut }}</td><td>{{ corredora.mercado }}</td>
+                <td class="num">{{ corredora.total_usuarios }}</td><td class="num">{{ corredora.propias }}</td><td class="num">{{ corredora.priorizadas }}</td>
+                <td><div class="acciones-tabla">
+                  {% if corredora.total_calificaciones %}<a class="link-accion" href="{% url 'calificaciones' %}?corredora={{ corredora.pk }}">Ver calificaciones</a>{% endif %}
+                  <a class="link-accion" href="{% url 'corredora_editar' corredora.pk %}">Editar</a>
+                  <a class="link-accion" href="{% url 'corredora_eliminar' corredora.pk %}">Eliminar</a>
+                </div></td>
+              </tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
       </div>
     {% elif not formulario.errors %}
-      <p class="result-summary">No hay corredoras de demostración para estos filtros.</p>
+      <p class="resumen-resultados">No hay corredoras para estos filtros.</p>
     {% endif %}
-    <p class="muted">La verificación del aislamiento por corredora y los conteos reales requieren integración.</p>
   </section>
 {% endblock %}

@@ -1,10 +1,22 @@
-<form class="filter-grid" method="get" action="{% url ruta_filtros %}">
-  {% for campo in formulario %}
-    <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
-  {% endfor %}
-  <div class="actions">
-    <button class="button" type="submit">{{ boton_filtros|default:"Buscar" }}</button>
-    <a class="button secondary" href="{% url ruta_filtros %}">Limpiar filtros</a>
+{% load formularios %}{% with segmentados=formulario|campos_segmentados %}
+<div class="card card-filtros mb-3">
+  <div class="card-body">
+    <form class="row g-3 align-items-end" method="get" action="{% url ruta_filtros %}">
+      {% for campo in formulario|campos_regulares %}
+        {% include "portal/_campo_filtro.html" %}
+      {% endfor %}
+      {% if segmentados %}
+        {% if formulario|campos_regulares %}<div class="w-100 m-0" aria-hidden="true"></div>{% endif %}
+        <div class="col-12 col-xl d-flex flex-column gap-3">
+          {% for campo in segmentados %}{% include "portal/_campo_filtro.html" %}{% endfor %}
+        </div>
+      {% endif %}
+      <div class="col-12 col-md-auto d-flex flex-wrap gap-2 acciones-filtros">
+        <button class="btn btn-primary" type="submit">{{ boton_filtros|default:"Buscar" }}</button>
+        <a class="btn btn-outline-primary" href="{% url ruta_filtros %}">Limpiar filtros</a>
+        {% if ruta_nuevo %}<a class="btn btn-outline-primary" href="{% url ruta_nuevo %}"><span aria-hidden="true">+</span> {{ texto_nuevo }}</a>{% endif %}
+      </div>
+    </form>
   </div>
-</form>
-{% if formulario.errors %}<p class="alert error">Revisa los filtros indicados.</p>{% endif %}
+</div>
+{% endwith %}{% if formulario.errors and not aviso_propio %}<p class="alert alert-danger" role="alert">Revisa los filtros indicados.</p>{% endif %}
