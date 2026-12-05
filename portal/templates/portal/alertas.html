@@ -3,26 +3,48 @@
 {% block contenido %}
   <section class="panel" aria-labelledby="titulo-alertas">
     <header class="page-head">
-      <div><h1 id="titulo-alertas">Alertas e inconsistencias</h1><p class="sub">Consulta ejemplos de variaciones entre dos ejercicios.</p></div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <div><h1 id="titulo-alertas">Alertas e inconsistencias</h1><p class="sub">Variaciones de factores respecto del ejercicio anterior sobre el umbral vigente. Validar o corregir exige un comentario y queda en la bitácora.</p></div>
     </header>
+    {% if aviso %}<p class="alert success" role="status">{{ aviso }}</p>{% endif %}
+    {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
     {% include "portal/filtros_modulo.html" with ruta_filtros="alertas" %}
     {% if registros %}
-      <div class="table-wrap" role="region" aria-label="Alertas de demostración" tabindex="0">
+      <p class="result-summary">{{ total }} {% if total == 1 %}alerta{% else %}alertas{% endif %}{% if total > limite %} (se muestran las {{ limite }} más recientes){% endif %}</p>
+      <div class="table-wrap" role="region" aria-label="Alertas" tabindex="0">
         <table>
-          <thead><tr><th scope="col">Alerta</th><th scope="col">Instrumento</th><th scope="col">Corredora</th><th scope="col">Factor 8 · 2024</th><th scope="col">Factor 8 · 2025</th><th scope="col">Desviación</th><th scope="col">Consulta</th></tr></thead>
+          <thead><tr><th scope="col">Instrumento</th><th scope="col">Corredora</th><th scope="col">Ejercicio</th><th scope="col">Factor</th><th scope="col">Valor anterior</th><th scope="col">Valor actual</th><th scope="col">Desviación</th><th scope="col">Estado</th><th scope="col">Detectada</th><th scope="col">Acciones</th></tr></thead>
           <tbody>{% for alerta in registros %}
+            {% with calificacion=alerta.calificacion %}
             <tr>
-              <th scope="row">{{ alerta.codigo }}</th><td>{{ alerta.instrumento }}</td><td>{{ alerta.corredora }}</td>
-              <td>{{ alerta.factor_anterior }}</td><td>{{ alerta.factor_actual }}</td><td><span class="tag review">{{ alerta.desviacion }}</span></td>
-              <td><a href="{% url 'calculo' %}?instrumento={{ alerta.instrumento|urlencode }}">Ver ejemplo de ingreso</a></td>
+              <th scope="row">{{ calificacion.instrumento }}</th><td>{{ calificacion.corredora }}</td>
+              <td>{{ calificacion.ejercicio|stringformat:"d" }}</td><td>{{ alerta.numero_factor }}</td>
+              <td>{{ alerta.valor_anterior }}</td><td>{{ alerta.valor_actual }}</td>
+              <td><span class="tag review">{{ alerta.desviacion_porcentaje|floatformat:2 }} %</span></td>
+              <td><span class="tag {% if alerta.estado == 'ABIERTA' %}review{% else %}success{% endif %}">{{ alerta.get_estado_display }}</span>
+                {% if alerta.estado != 'ABIERTA' %}<br><small>{{ alerta.resuelta_por.nombre|default:"—" }} · {{ alerta.resuelta_en|date:"d-m-Y H:i" }}</small><br><small>{{ alerta.comentario }}</small>{% endif %}</td>
+              <td>{{ alerta.creado_en|date:"d-m-Y H:i" }}</td>
+              <td>
+                <a href="{% url 'calificacion_editar' calificacion.pk %}">Ir al ingreso</a>
+                {% if puede_resolver and alerta.estado == 'ABIERTA' %}
+                  <form method="post" action="{% url 'alerta_resolver' alerta.pk %}">
+                    {% csrf_token %}
+                    <label for="comentario-{{ alerta.pk }}">Comentario</label>
+                    <textarea id="comentario-{{ alerta.pk }}" name="comentario" rows="2" required></textarea>
+                    <div class="actions">
+                      <button class="button secondary" type="submit" name="accion" value="validar">Validar</button>
+                      <button class="button secondary" type="submit" name="accion" value="corregir">Corregida</button>
+                    </div>
+                  </form>
+                {% endif %}
+              </td>
             </tr>
+            {% endwith %}
           {% endfor %}</tbody>
         </table>
       </div>
     {% elif not formulario.errors %}
-      <p class="result-summary">No hay alertas de demostración para estos filtros.</p>
+      <p class="result-summary">No hay alertas para estos filtros.</p>
     {% endif %}
-    <p class="muted">La detección automática, Validar, Corregir y las notificaciones requieren integración.</p>
+    <p class="muted">Resolver las alertas no cambia el estado de la calificación: edítela para dejarla en el estado que corresponda.</p>
   </section>
 {% endblock %}

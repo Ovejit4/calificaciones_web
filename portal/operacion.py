@@ -1,13 +1,32 @@
-from django import forms
-from django.shortcuts import render
-from django.views.decorators.http import require_safe
+import logging
+from urllib.parse import urlencode
 
+from django import forms
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST, require_safe
+
+from calificaciones import auditoria
+from calificaciones.alertas import MENSAJE_COMENTARIO, RESOLUCIONES, ErrorResolucion, resolver_alerta
 from calificaciones.forms import clase_estado, texto_estado
+from calificaciones.models import Alerta
+from calificaciones.permisos import puede_ver
 from calificaciones.vistas_mantenedor import calificaciones_visibles
 
-from .modulos import texto_busqueda
-from .modulos_demo import CORREDORAS
-from .operacion_demo import ACCIONES_AUDITORIA, ALERTAS, ESTADOS_RESPALDO, EVENTOS, RESPALDOS
+logger = logging.getLogger(__name__)
+
+ESTADO_ALERTA_POR_DEFECTO = "ABIERTA"
+MAX_ALERTAS = 200
+AVISOS_ALERTAS = {
+    "validada": "Alerta validada.",
+    "corregida": "Alerta marcada como corregida.",
+}
+ERRORES_ALERTAS = {
+    "comentario": "El comentario es obligatorio para resolver la alerta.",
+    "resuelta": "La alerta ya fue resuelta.",
+    "accion": "Acción no válida.",
+    "auditoria": auditoria.MENSAJE_ERROR_AUDITORIA,
+}
 
 
 class FiltrosIngreso(forms.Form):
@@ -21,33 +40,31 @@ class FiltrosIngreso(forms.Form):
 
 
 class FiltrosAlertas(forms.Form):
+    """Filtros de alertas. Las corredoras salen de las alertas visibles."""
+
     instrumento = forms.CharField(label="Instrumento", required=False, max_length=50)
-    corredora = forms.ChoiceField(
-        label="Corredora", required=False,
-        choices=[("", "Todas"), *((corredora.nombre, corredora.nombre) for corredora in CORREDORAS)],
-    )
+    corredora = forms.ChoiceField(label="Corredora", required=False)
+    estado = forms.ChoiceField(label="Estado", required=False, choices=[("", "Todos"), *Alerta.ESTADOS])
 
+    def __init__(self, datos, alertas):
+        super().__init__(datos)
+        corredoras = (
+            alertas.order_by("calificacion__corredora__razon_social")
+            .values_list("calificacion__corredora_id", "calificacion__corredora__razon_social")
+            .distinct()
+        )
+        self.fields["corredora"].choices = [("", "Todas")] + [(str(pk), nombre) for pk, nombre in corredoras]
 
-class FiltrosBitacora(forms.Form):
-    desde = forms.DateField(label="Desde", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    hasta = forms.DateField(label="Hasta", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    accion = forms.ChoiceField(
-        label="Acción", required=False, choices=[("", "Todas"), *((accion, accion) for accion in ACCIONES_AUDITORIA)],
-    )
-    usuario = forms.CharField(label="Nombre o ID de usuario", required=False, max_length=80)
-
-    def clean(self):
-        campos = super().clean()
-        desde, hasta = campos.get("desde"), campos.get("hasta")
-        if desde and hasta and hasta < desde:
-            self.add_error("hasta", "La fecha final debe ser igual o posterior a la inicial.")
-        return campos
-
-
-class FiltrosRespaldos(forms.Form):
-    estado = forms.ChoiceField(
-        label="Estado", required=False, choices=[("", "Todos"), *((estado, estado) for estado in ESTADOS_RESPALDO)],
-    )
+    def filtrar(self, alertas):
+        datos = self.cleaned_data
+        instrumento = datos["instrumento"].strip()
+        if instrumento:
+            alertas = alertas.filter(calificacion__instrumento__icontains=instrumento)
+        if datos["corredora"]:
+            alertas = alertas.filter(calificacion__corredora_id=datos["corredora"])
+        if datos["estado"]:
+            alertas = alertas.filter(estado=datos["estado"])
+        return alertas
 
 
 @require_safe
@@ -79,45 +96,64 @@ def calculo(request):
     return render(request, "portal/calculo.html", {"formulario": formulario, "registros": registros})
 
 
+def alertas_visibles(usuario):
+    """Alertas de las calificaciones que el usuario puede ver (RF-49)."""
+    return Alerta.objects.filter(calificacion__in=calificaciones_visibles(usuario))
+
+
 @require_safe
 def alertas(request):
-    formulario = FiltrosAlertas(request.GET)
+    """Alertas por variación de factores (RF-49, RF-50).
+
+    Por defecto muestra las ABIERTAS. Validar o marcar Corregida se hace por
+    POST en alerta_resolver; resolver las alertas no cambia el estado de la
+    calificación (lo decide el Analista editándola).
+    """
+    usuario = request.usuario
+    visibles = alertas_visibles(usuario)
+    datos = request.GET.copy()
+    if "estado" not in datos:
+        datos["estado"] = ESTADO_ALERTA_POR_DEFECTO
+    formulario = FiltrosAlertas(datos, visibles)
     registros = []
+    total = 0
     if formulario.is_valid():
-        instrumento = texto_busqueda(formulario.cleaned_data["instrumento"])
-        corredora = formulario.cleaned_data["corredora"]
-        registros = [
-            alerta for alerta in ALERTAS
-            if instrumento in texto_busqueda(alerta.instrumento)
-            and (not corredora or corredora == alerta.corredora)
-        ]
-    return render(request, "portal/alertas.html", {"formulario": formulario, "registros": registros})
+        consulta = formulario.filtrar(visibles)
+        total = consulta.count()
+        registros = list(
+            consulta.select_related("calificacion__corredora", "resuelta_por")
+            .order_by("-creado_en", "-pk")[:MAX_ALERTAS]
+        )
+        for alerta in registros:
+            alerta.desviacion_porcentaje = alerta.desviacion * 100
+    return render(request, "portal/alertas.html", {
+        "formulario": formulario,
+        "registros": registros,
+        "total": total,
+        "limite": MAX_ALERTAS,
+        "puede_resolver": puede_ver(usuario.rol, "alerta_resolver"),
+        "aviso": AVISOS_ALERTAS.get(request.GET.get("aviso")),
+        "error": ERRORES_ALERTAS.get(request.GET.get("error")),
+    })
 
 
-@require_safe
-def bitacora(request):
-    formulario = FiltrosBitacora(request.GET)
-    registros = []
-    if formulario.is_valid():
-        datos = formulario.cleaned_data
-        desde, hasta = datos["desde"], datos["hasta"]
-        accion = datos["accion"]
-        usuario = texto_busqueda(datos["usuario"])
-        registros = [
-            evento for evento in EVENTOS
-            if (not desde or desde <= evento.fecha.date())
-            and (not hasta or evento.fecha.date() <= hasta)
-            and (not accion or accion == evento.accion)
-            and (usuario in texto_busqueda(evento.usuario) or usuario in texto_busqueda(evento.usuario_id))
-        ]
-    return render(request, "portal/bitacora.html", {"formulario": formulario, "registros": registros})
+@require_POST
+def alerta_resolver(request, pk):
+    """Valida o marca Corregida una alerta con comentario obligatorio (RF-50)."""
+    usuario = request.usuario
+    alerta = get_object_or_404(alertas_visibles(usuario), pk=pk)
+    accion = request.POST.get("accion")
+    if accion not in RESOLUCIONES:
+        return _volver_a_alertas("error", "accion")
+    try:
+        resolver_alerta(alerta.pk, accion, request.POST.get("comentario"), usuario)
+    except ErrorResolucion as error:
+        return _volver_a_alertas("error", "comentario" if str(error) == MENSAJE_COMENTARIO else "resuelta")
+    except auditoria.ErrorAuditoria:
+        logger.exception("Falló la bitácora al resolver la alerta id=%s", alerta.pk)
+        return _volver_a_alertas("error", "auditoria")
+    return _volver_a_alertas("aviso", RESOLUCIONES[accion].lower())
 
 
-@require_safe
-def respaldos(request):
-    formulario = FiltrosRespaldos(request.GET)
-    registros = []
-    if formulario.is_valid():
-        estado = formulario.cleaned_data["estado"]
-        registros = [respaldo for respaldo in RESPALDOS if not estado or estado == respaldo.estado]
-    return render(request, "portal/respaldos.html", {"formulario": formulario, "registros": registros})
+def _volver_a_alertas(parametro, valor):
+    return redirect(f"{reverse('alertas')}?{urlencode({parametro: valor})}")

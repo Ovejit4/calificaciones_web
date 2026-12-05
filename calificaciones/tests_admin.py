@@ -205,7 +205,9 @@ class CambiosDeUsuarioTests(BaseAdmin):
         iniciar_sesion(cliente, self.analista)
         self.assertEqual(cliente.get(reverse("inicio")).status_code, 200)
         self.accion(self.analista, "bloquear")
-        self.assertRedirects(cliente.get(reverse("inicio")), reverse("acceso"), fetch_redirect_response=False)
+        self.assertRedirects(
+            cliente.get(reverse("inicio")), f"{reverse('acceso')}?error=bloqueada", fetch_redirect_response=False,
+        )
         self.assertEqual(Session.objects.filter(session_key=cliente.session.session_key).count(), 0)
 
     @mock.patch.object(supabase_auth, "enviar_recuperacion")

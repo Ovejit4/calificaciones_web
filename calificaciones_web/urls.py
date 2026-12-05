@@ -2,7 +2,7 @@ from django.urls import path
 
 from calificaciones.acceso import ingresar
 from calificaciones.permisos import salir
-from calificaciones import vistas_admin, vistas_bitacora, vistas_reportes
+from calificaciones import vistas_admin, vistas_bitacora, vistas_reportes, vistas_respaldos
 from calificaciones.vistas_mantenedor import (
     calificacion_editar, calificacion_eliminar, calificacion_nueva, calificaciones,
 )
@@ -34,9 +34,14 @@ urlpatterns = [
     path("corredoras/<int:pk>/eliminar/", vistas_admin.corredora_eliminar, name="corredora_eliminar"),
     path("calculo/", operacion.calculo, name="calculo"),
     path("alertas/", operacion.alertas, name="alertas"),
+    path("alertas/<int:pk>/resolver/", operacion.alerta_resolver, name="alerta_resolver"),
     path("bitacora/", vistas_bitacora.bitacora, name="bitacora"),
     path("bitacora/exportar/", vistas_bitacora.bitacora_exportar, name="bitacora_exportar"),
-    path("respaldos/", operacion.respaldos, name="respaldos"),
+    path("respaldos/", vistas_respaldos.respaldos_pantalla, name="respaldos"),
+    path("respaldos/crear/", vistas_respaldos.respaldo_crear, name="respaldo_crear"),
+    path("respaldos/<int:pk>/reintentar/", vistas_respaldos.respaldo_reintentar, name="respaldo_reintentar"),
+    path("respaldos/restaurar/", vistas_respaldos.respaldo_restaurar, name="respaldo_restaurar"),
+    path("respaldos/programado/", vistas_respaldos.respaldo_programado, name="respaldo_programado"),
     path("ingresar/", ingresar, name="ingresar"),
     path("salir/", salir, name="salir"),
 ]

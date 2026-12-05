@@ -6,13 +6,14 @@ usuario vigente en request.usuario. Aquí se aplica el ámbito por corredora.
 import logging
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, ProtectedError, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
 from . import auditoria
+from .alertas import evaluar_alertas
 from .forms import (
     ESTADOS_CALIFICACION, MENSAJE_DUPLICADA, FiltrosCalificaciones, FormularioCalificacion,
     clase_estado, texto_estado,
@@ -111,9 +112,12 @@ def _guardar(request, formulario, calificacion, aviso):
         calificacion.corredora = usuario.corredora
     nueva = calificacion.pk is None
     try:
-        calificacion.guardar_con_factores(
-            formulario.factores(), formulario.montos(), usuario=usuario, origen=auditoria.ORIGEN_MANUAL,
-        )
+        # Alertas en la misma transacción: si su bitácora falla no queda nada (RF-36, RF-47).
+        with transaction.atomic():
+            calificacion.guardar_con_factores(
+                formulario.factores(), formulario.montos(), usuario=usuario, origen=auditoria.ORIGEN_MANUAL,
+            )
+            evaluar_alertas(calificacion, usuario, origen=auditoria.ORIGEN_MANUAL)
     except ValidationError as error:
         formulario.add_error(None, error.messages)
     except IntegrityError:

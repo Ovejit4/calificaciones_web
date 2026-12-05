@@ -9,6 +9,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .models import Usuario
@@ -16,7 +17,8 @@ from .models import Usuario
 logger = logging.getLogger(__name__)
 
 # Páginas que se pueden ver sin iniciar sesión.
-PUBLICAS = {"acceso", "ingresar", "salir"}
+# respaldo_programado lo llama Vercel Cron: la vista exige Bearer CRON_SECRET.
+PUBLICAS = {"acceso", "ingresar", "salir", "respaldo_programado"}
 
 TODOS = frozenset({"ADMIN", "ANALISTA", "CORREDOR", "AUDITOR"})
 # Mantenedor de calificaciones: el Auditor solo consulta (RF-17, RF-18).
@@ -36,6 +38,8 @@ PERMISOS = {
     "carga": {"ADMIN", "ANALISTA", "CORREDOR"},
     "carga_confirmar": {"ADMIN", "ANALISTA", "CORREDOR"},
     "alertas": {"ADMIN", "ANALISTA"},
+    # Validar o marcar Corregida una alerta (RF-50).
+    "alerta_resolver": {"ADMIN", "ANALISTA"},
     "reportes": {"ADMIN", "ANALISTA", "AUDITOR"},
     # Reportes tributarios (RF-44 a RF-46): generan Admin y Analista; el
     # Corredor descarga solo los de su corredora (la vista lo verifica).
@@ -52,6 +56,9 @@ PERMISOS = {
     "corredora_editar": {"ADMIN"},
     "corredora_eliminar": {"ADMIN"},
     "respaldos": {"ADMIN"},
+    "respaldo_crear": {"ADMIN"},
+    "respaldo_reintentar": {"ADMIN"},
+    "respaldo_restaurar": {"ADMIN"},
 }
 
 # Cookie sin datos sensibles que indica que hubo una sesión iniciada en este
@@ -131,9 +138,14 @@ class RequiereSesion:
         if usuario is None:
             if request.session.get("usuario_id"):
                 # Había sesión pero el usuario fue desactivado, bloqueado o eliminado.
-                logger.info("Sesión cerrada por usuario inactivo o bloqueado: usuario_id=%s", request.session["usuario_id"])
+                usuario_id = request.session["usuario_id"]
+                logger.info("Sesión cerrada por usuario inactivo o bloqueado: usuario_id=%s", usuario_id)
                 request.session.flush()
-                respuesta = redirect("acceso")
+                destino = reverse("acceso")
+                if Usuario.objects.filter(pk=usuario_id, is_active=True, bloqueado=True).exists():
+                    # Bloqueo manual del Administrador (RF-51): se informa en el acceso.
+                    destino += "?error=bloqueada"
+                respuesta = redirect(destino)
                 olvidar_sesion_iniciada(respuesta)
                 return respuesta
             return redirect("acceso")

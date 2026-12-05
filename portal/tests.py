@@ -159,11 +159,12 @@ class PortalDemostracionTests(TestCase):
         sin_periodo = self.client.get(ruta, {"tipo": "DJ1949", "periodo": "2021", "formato": "CSV"})
         self.assertContains(sin_periodo, "Corrige la selección de reporte, período o formato")
 
-    def test_calculo_lista_calificaciones_reales_y_alertas_siguen_de_muestra(self):
-        alertas = self.client.get(reverse("alertas"), {"corredora": "Corredora Demo B", "instrumento": "ficticio"})
-        self.assertContains(alertas, "AL-DEMO-02")
-        self.assertNotContains(alertas, "AL-DEMO-01")
-        self.assertContains(alertas, 'href="/calculo/?instrumento=FICTICIO-B"')
+    def test_calculo_lista_calificaciones_reales(self):
+        # Alertas usa datos reales (se prueba en calificaciones/tests_alertas.py).
+        alertas = self.client.get(reverse("alertas"))
+        self.assertNotContains(alertas, "Datos ficticios de demostración")
+        self.assertContains(alertas, "No hay alertas para estos filtros.")
+        self.assertEqual(self.client.post(reverse("alertas")).status_code, 405)
         self.crear_calificaciones()
         b = CalificacionTributaria.objects.get(instrumento="INST-B")
         calculo = self.client.get(reverse("calculo"), {"instrumento": "inst-b", "ejercicio": "2025"})
@@ -175,13 +176,10 @@ class PortalDemostracionTests(TestCase):
         self.assertContains(sin_coincidencia, "No hay calificaciones para estos filtros.")
         self.assertEqual(self.client.post(reverse("calculo")).status_code, 405)
 
-    def test_respaldos_filtra_estado_y_vistas_previas_son_solo_lectura(self):
-        fallidos = self.client.get(reverse("respaldos"), {"estado": "Falló"})
-        self.assertContains(fallidos, "04-04-2026")
-        self.assertContains(fallidos, "<td>Reintentar</td>", html=True)
-        self.assertNotContains(fallidos, "120 MB")
-        for nombre in ("alertas", "respaldos"):
-            with self.subTest(nombre=nombre):
-                ruta = reverse(nombre)
-                self.assertContains(self.client.get(ruta), "Datos ficticios de demostración")
-                self.assertEqual(self.client.post(ruta).status_code, 405)
+    def test_respaldos_usa_datos_reales(self):
+        # Las pruebas de respaldos están en calificaciones/tests_respaldos.py.
+        ruta = reverse("respaldos")
+        respuesta = self.client.get(ruta)
+        self.assertNotContains(respuesta, "Datos ficticios de demostración")
+        self.assertContains(respuesta, "No hay respaldos para estos filtros.")
+        self.assertEqual(self.client.post(ruta).status_code, 405)

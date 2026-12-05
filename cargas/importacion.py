@@ -24,6 +24,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from calificaciones import auditoria
+from calificaciones.alertas import evaluar_alertas
 from calificaciones.models import ArchivoImportacion, CalificacionTributaria
 from calificaciones.validadores import normalizar_rut, validar_factores
 
@@ -307,6 +308,7 @@ def importar_archivo(archivo, usuario) -> ResultadoImportacion:
         return ResultadoImportacion(analisis, mensaje="El lote tiene errores. No se importó ninguna fila.")
 
     altas = actualizaciones = 0
+    guardadas = []
     try:
         with transaction.atomic():
             bloqueado = ArchivoImportacion.objects.select_for_update().get(pk=archivo.pk)
@@ -346,12 +348,18 @@ def importar_archivo(archivo, usuario) -> ResultadoImportacion:
                         registro.linea, None, "", "No se pudo guardar: la clave de negocio ya existe.",
                     )
                     continue
+                guardadas.append(calificacion)
                 if nueva:
                     altas += 1
                 else:
                     actualizaciones += 1
             if analisis.tiene_errores:
                 raise _LoteRechazado
+            # Alertas (RF-47) cuando ya está guardado todo el lote: si el archivo
+            # trae dos ejercicios del mismo instrumento se compara con el nuevo.
+            # Un fallo de la bitácora revierte el lote completo.
+            for calificacion in guardadas:
+                evaluar_alertas(calificacion, usuario, origen=auditoria.ORIGEN_CARGA_MASIVA)
 
             bloqueado.estado = "COMPLETADO"
             bloqueado.reporte_errores = None

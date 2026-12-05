@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -70,6 +71,23 @@ CSRF_COOKIE_SAMESITE = "Lax"
 # Fuera de desarrollo las cookies solo viajan por HTTPS (RNF-02, RNF-08)
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+# Alertas por variación de factores (RF-47). Umbral PROVISIONAL mientras D-10
+# siga abierta: 0.10 = 10 % de desviación respecto del ejercicio anterior.
+ALERTA_UMBRAL_DESVIACION = Decimal(os.environ.get("ALERTA_UMBRAL_DESVIACION", "0.10"))
+
+# Correo para avisar al Analista de nuevas alertas (RF-48). Sin EMAIL_HOST el
+# correo no está configurado: en desarrollo se muestra en la consola y fuera
+# de desarrollo solo se registra en el log.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-responder@nuam.local")
+EMAIL_TIMEOUT = 10
+if DEBUG and not EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 LOGGING = {
     "version": 1,

@@ -1,0 +1,29 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Restaurar respaldo{% endblock %}
+{% block contenido %}
+  <section class="panel" aria-labelledby="titulo-restaurar">
+    <header class="page-head">
+      <div><h1 id="titulo-restaurar">Restaurar el último respaldo</h1><p class="sub">Reemplaza calificaciones, factores, montos, cargas, reportes y alertas por los del respaldo. Corredoras y usuarios vuelven a su estado respaldado sin borrar los creados después. La bitácora no se modifica y la restauración queda registrada en ella.</p></div>
+    </header>
+    {% if error %}<p class="alert error" role="alert">{{ error }}</p>{% endif %}
+    {% if ultimo %}
+      <dl class="summary">
+        <dt>Fecha del respaldo</dt><dd>{{ ultimo.fecha|date:"d-m-Y H:i" }}</dd>
+        <dt>Tipo</dt><dd>{{ ultimo.get_tipo_display }}</dd>
+        <dt>SHA-256</dt><dd><code>{{ ultimo.sha256 }}</code></dd>
+      </dl>
+      <p class="alert error">Se perderán los cambios hechos después de esta fecha. Esta acción no se puede deshacer.</p>
+      <form method="post">
+        {% csrf_token %}
+        <div class="filter-label">{{ formulario.confirmacion.label_tag }}{{ formulario.confirmacion }}{{ formulario.confirmacion.errors }}</div>
+        <div class="actions">
+          <button class="button" type="submit">Confirmar restauración</button>
+          <a class="button secondary" href="{% url 'respaldos' %}">Volver a respaldos</a>
+        </div>
+      </form>
+    {% else %}
+      <p class="result-summary">No hay un respaldo completado para restaurar.</p>
+      <div class="actions"><a class="button secondary" href="{% url 'respaldos' %}">Volver a respaldos</a></div>
+    {% endif %}
+  </section>
+{% endblock %}

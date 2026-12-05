@@ -49,10 +49,10 @@ FORMATO_CSV = "CSV"
 ESTADO_NO_ELEGIBLE = "PENDIENTE"
 BUCKET_REPORTES_POR_DEFECTO = "reportes"
 
-# Bitácora: acción y origen propios de los reportes (auditoria.registrar_evento
-# admite cualquier texto de hasta 30 caracteres).
-GENERAR_REPORTE = "GENERAR_REPORTE"
-ORIGEN_REPORTES = "Reportes tributarios"
+# Bitácora: acción y origen de los reportes. Viven en auditoria para que el
+# filtro de la bitácora los ofrezca.
+GENERAR_REPORTE = auditoria.GENERAR_REPORTE
+ORIGEN_REPORTES = auditoria.ORIGEN_REPORTES
 
 COLUMNAS_BASE = ["RUT corredora", "RUT inversionista", "Ejercicio", "Instrumento", "Secuencia"]
 COLUMNAS_FACTORES = [f"Factor {numero}" for numero in range(FACTOR_MIN, FACTOR_MAX + 1)]

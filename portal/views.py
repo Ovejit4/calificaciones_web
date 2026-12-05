@@ -6,6 +6,7 @@ from django.db.models import Count, Max, Q
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
+from calificaciones.acceso import MENSAJE_BLOQUEADA
 from calificaciones.forms import ESTADOS_CALIFICACION
 from calificaciones.models import ReporteTributario
 from calificaciones.permisos import olvidar_sesion_iniciada, sesion_expirada, usuario_vigente
@@ -103,6 +104,8 @@ def acceso(request):
     errores = {
         "credenciales": "Credenciales inválidas",
         "perfil": "No tiene acceso con el perfil seleccionado",
+        # El middleware cerró la sesión de un usuario bloqueado por el Administrador.
+        "bloqueada": MENSAJE_BLOQUEADA,
     }
     mensaje = errores.get(request.GET.get("error"))
     expirada = sesion_expirada(request)

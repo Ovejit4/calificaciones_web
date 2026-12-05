@@ -17,6 +17,10 @@ ACCIONES_MANTENEDOR = {
     "corredora_nueva", "corredora_editar", "corredora_eliminar", "bitacora_exportar",
     # Generar (POST) y descargar (requiere id) reportes: se prueban en tests_reportes.
     "reporte_generar", "reporte_descargar",
+    # Resolver alertas (POST con id): se prueba en tests_alertas.
+    "alerta_resolver",
+    # Respaldar, reintentar y restaurar (POST o con id): se prueban en tests_respaldos.
+    "respaldo_crear", "respaldo_reintentar", "respaldo_restaurar",
 }
 PANTALLAS = tuple(pagina for pagina in PERMISOS if pagina not in ACCIONES_MANTENEDOR)
 

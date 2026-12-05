@@ -369,3 +369,71 @@ class BitacoraAuditoria(models.Model):
         return f"{self.accion} - {self.fecha_hora}"
 
 
+
+
+class Alerta(Trazabilidad):
+    """Variación de un factor respecto del ejercicio anterior (RF-47 a RF-50)."""
+
+    ESTADOS = [
+        ("ABIERTA", "Abierta"),
+        ("VALIDADA", "Validada"),
+        ("CORREGIDA", "Corregida"),
+    ]
+
+    calificacion = models.ForeignKey(
+        CalificacionTributaria, on_delete=models.CASCADE, related_name="alertas"
+    )
+    calificacion_anterior = models.ForeignKey(
+        CalificacionTributaria, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    numero_factor = models.PositiveSmallIntegerField()
+    valor_anterior = models.DecimalField(max_digits=9, decimal_places=8)
+    valor_actual = models.DecimalField(max_digits=9, decimal_places=8)
+    desviacion = models.DecimalField(max_digits=12, decimal_places=8)
+    estado = models.CharField(max_length=10, choices=ESTADOS, default="ABIERTA")
+    resuelta_por = models.ForeignKey(
+        "Usuario", on_delete=models.SET_NULL, null=True, blank=True, related_name="alertas_resueltas"
+    )
+    resuelta_en = models.DateTimeField(null=True, blank=True)
+    comentario = models.TextField(blank=True)
+    notificada_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "alerta"
+        indexes = [models.Index(fields=["estado"], name="ix_alerta_estado")]
+
+    def __str__(self):
+        return f"Alerta factor {self.numero_factor} de {self.calificacion_id}"
+
+
+class Respaldo(models.Model):
+    """Respaldo de los datos de la aplicación (RF-54 a RF-57)."""
+
+    ESTADOS = [
+        ("EN_CURSO", "En curso"),
+        ("COMPLETADO", "Completado"),
+        ("FALLIDO", "Fallido"),
+    ]
+    TIPOS = [
+        ("PROGRAMADO", "Programado"),
+        ("MANUAL", "Manual"),
+    ]
+
+    fecha = models.DateTimeField(default=timezone.now)
+    tipo = models.CharField(max_length=10, choices=TIPOS)
+    estado = models.CharField(max_length=10, choices=ESTADOS, default="EN_CURSO")
+    ruta_storage = models.CharField(max_length=500, blank=True)
+    sha256 = models.CharField(max_length=64, blank=True)
+    tamano_bytes = models.BigIntegerField(default=0)
+    cifrado = models.CharField(max_length=60, blank=True)
+    detalle_error = models.TextField(blank=True)
+    solicitado_por = models.ForeignKey(
+        "Usuario", on_delete=models.SET_NULL, null=True, blank=True, related_name="respaldos"
+    )
+
+    class Meta:
+        db_table = "respaldo"
+        ordering = ["-fecha"]
+
+    def __str__(self):
+        return f"Respaldo {self.fecha:%Y-%m-%d %H:%M} ({self.estado})"
