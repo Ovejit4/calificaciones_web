@@ -1,5 +1,7 @@
 import os
+import warnings
 from decimal import Decimal
+from importlib.util import find_spec
 from pathlib import Path
 
 
@@ -49,6 +51,9 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # E1: WhiteNoise sirve /static/ en producción (va justo después de
+    # SecurityMiddleware y antes de RequiereSesion, que nunca ve los estáticos).
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -86,6 +91,27 @@ if os.environ.get("POSTGRES_HOST"):
 LANGUAGE_CODE = "es-cl"
 TIME_ZONE = "America/Santiago"
 STATIC_URL = "/static/"
+# E1: destino de "collectstatic --noinput" (ignorado por git). En Vercel no se
+# ejecuta collectstatic: WHITENOISE_USE_FINDERS hace que WhiteNoise sirva los
+# archivos directo desde las carpetas static/ de las apps. Se mantiene el
+# almacenamiento por defecto (sin manifiesto): uno con manifiesto exigiría
+# collectstatic en cada despliegue y {% static %} fallaría sin él.
+STATIC_ROOT = BASE_DIR / "staticfiles"
+WHITENOISE_USE_FINDERS = True
+# Sin collectstatic la carpeta staticfiles/ no existe y WhiteNoise avisaría en
+# cada arranque; con WHITENOISE_USE_FINDERS ese aviso no indica un problema.
+warnings.filterwarnings("ignore", message=r"No directory at: .*staticfiles")
+if find_spec("whitenoise") is None:
+    # WhiteNoise es obligatorio (requirements.txt). Fuera de desarrollo se
+    # falla al arrancar: sin él los estáticos responderían 404. En desarrollo
+    # se omite con un aviso para no romper runserver ni las pruebas en un
+    # equipo que aún no reinstaló las dependencias (runserver sirve /static/).
+    if not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured("Falta whitenoise: instale las dependencias de requirements.txt.")
+    warnings.warn("whitenoise no está instalado: se omite WhiteNoiseMiddleware (solo desarrollo).", stacklevel=1)
+    MIDDLEWARE.remove("whitenoise.middleware.WhiteNoiseMiddleware")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Sesiones en la base de datos para poder invalidarlas en el servidor (RF-06, PS-02)
 SESSION_ENGINE = "django.contrib.sessions.backends.db"

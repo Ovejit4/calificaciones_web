@@ -4,3 +4,5 @@ psycopg[binary]==3.3.9
 cryptography==51.0.1
 # Reportes en Excel con formato SII (I6 / HU-07). Se importa solo al generar el .xlsx.
 openpyxl==3.1.5
+# Sirve /static/ en producción (E1). Versión probada: 6.12.0.
+whitenoise==6.12.0
