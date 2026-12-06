@@ -1,45 +1,76 @@
-# Integración de las pantallas con Supabase
+# Integración con Supabase
 
-Las pantallas de consulta y vista previa usan muestras locales de demostración. Carga ejecuta su prevalidación de CSV en Django. Quedan pendientes la conexión con Supabase, la autenticación real y el guardado.
+> Este documento reemplaza la versión anterior, que describía la etapa de demostración con datos ficticios y la integración como pendiente. **La integración con Supabase está implementada.** Este archivo resume qué servicio se usa para qué y enlaza a la documentación detallada.
 
-| Pantalla | Datos que debe proporcionar la integración | Acciones que debe conectar |
-| --- | --- | --- |
-| Inicio | Total de calificaciones y conteos por estado, en el ámbito que el usuario tiene autorizado. | Consultar los indicadores y abrir la consulta con el mismo filtro de estado. |
-| Calificaciones | ID estable, ejercicio, instrumento, secuencia, mercado, origen, ID y nombre de corredora, fuente de ingreso, factores 8 y 9 y estado. Mantener disponibles los demás factores para el detalle. Usar un tipo decimal con la precisión acordada y preservar la representación de la secuencia. | Listar y filtrar por ejercicio, mercado, origen, corredora y estado. Obtener las opciones desde el ámbito autorizado. Para la entrega de edición y eliminación, recuperar y modificar por ID, comprobar permisos en el servidor y registrar el cambio en bitácora. |
-| Carga masiva CSV | ID de importación, ámbito de corredora, usuario, estado, hash del archivo, resultado de validación y diagnóstico por línea y columna. Vincular la fuente de ingreso a los registros guardados. | Conservar la prevalidación existente. Tras acordar la llave, mostrar altas y actualizaciones previstas. En la confirmación, volver a validar el lote y el ámbito autorizado, aplicar las altas o actualizaciones y registrar la bitácora en la misma transacción. |
-| Estado de declaraciones | Identificador estable de la declaración o consolidado, tipo de documento, período anual, ID y nombre de corredora, número de calificaciones asociadas, estado y fecha de actualización. | Consultar declaraciones y totales según el ámbito autorizado. Aplicar filtros combinables por período y estado, y conservar el tipo y período al pasar a Reportes. |
-| Reportes y certificados | ID de reporte, tipo de documento, período, ámbito de corredora, formato, usuario generador, fecha y hora, estado de generación, referencia privada al archivo y detalle de error. Para la selección, obtener el número de registros elegibles para el documento y período. El RUT del inversionista es un parámetro previsto, sujeto a las reglas del documento. | Revisar disponibilidad por tipo, período y formato. Devolver un aviso si no hay registros elegibles. Conectar generación, historial y descarga de archivos autorizados. La interfaz actual abre el historial de demostración y revisa una selección. |
+## Servicios usados
 
-## Filtros y navegación de Declaraciones y Reportes
+| Servicio de Supabase | Uso en el sistema | Variables | Código |
+| --- | --- | --- | --- |
+| **PostgreSQL** (Session pooler, SSL) | Base de datos de la aplicación: todas las tablas, restricciones, triggers de la bitácora y sesiones de Django | `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `calificaciones_web/settings.py`, `calificaciones/migrations/` |
+| **Auth** | Validación de correo y contraseña al ingresar | `SUPABASE_URL`, `SUPABASE_KEY` | `calificaciones/acceso.py` |
+| **Auth (Admin API)** | Crear cuentas, borrar una cuenta huérfana y enviar el correo para definir o restablecer la contraseña | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | `calificaciones/supabase_auth.py` |
+| **Storage** (buckets privados) | `cargas-csv`: CSV aprobados; `reportes`: reportes CSV y Excel; `respaldos`: respaldos cifrados | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET_*` (opcionales) | `cargas/almacenamiento.py` |
 
-- **Declaraciones** recibe `periodo` y `estado` por GET. Se pueden combinar y omitir. Acordar los estados persistidos y su correspondencia con `pendiente`, `en-revision` y `declarada` en pantalla. Obtener períodos, resultados y conteos desde el ámbito autorizado.
-- **Reportes** recibe `reporte` (`dj-1949`, `dj-1922` o `certificado-70`), `periodo` y `formato` (`excel` o `pdf`). El enlace desde una declaración copia tipo y período y preselecciona Excel en la demostración. El regreso a Declaraciones conserva el período.
-- La vista previa usa el conteo de la muestra por tipo y período. Confirmar la elegibilidad de registros, los formatos y plantillas de cada documento y cuándo corresponde aplicar el RUT del inversionista. La pantalla aún no solicita el RUT. Mantener ese dato fuera de las URL cuando se incorpore.
-- Al integrar una generación real, comprobar permisos y ámbito antes de generar un archivo o entregar una descarga del historial. El historial necesita estado y referencia al archivo para mostrar la acción de descarga cuando corresponda.
+La aplicación se comunica con Auth y Storage por su API REST con `urllib` (no usa el SDK de Supabase). La clave de servicio solo se usa en el servidor.
 
-## Identidad, alcance y estados
+## Vínculo entre la cuenta de Auth y el perfil
 
-- Vincular la identidad de Supabase Auth con el perfil, el rol y las corredoras autorizadas. Aplicar ese ámbito a conteos, filtros, consultas y operaciones. La identificación de la corredora en una importación debe proceder de la autorización del servidor.
-- Mantener el **origen de la calificación** (Corredor o Bolsa) y la **fuente de ingreso** (por ejemplo, archivo CSV o ingreso manual) como datos distintos. La consulta actual muestra ambos y filtra por origen.
-- Acordar el catálogo persistido de estados de calificación y su relación con la vista, que hoy usa `pendiente`, `en-revision` y `declarado`.
-- Mantener pendientes la plantilla oficial y sus campos obligatorios, el formato de fecha, la llave de negocio, los duplicados dentro del lote y la suma de factores **8–19 frente a 8–16**. La muestra y los filtros de la interfaz no fijan esas reglas.
+- Cada fila de `usuario` tiene `auth_user_id` = `id` de `auth.users`, con la clave foránea `fk_usuario_auth` ON DELETE RESTRICT (migraciones 0008 y 0009).
+- El ingreso busca el perfil por RUT o correo, valida la contraseña en Auth con el correo del perfil y exige que el `id` devuelto coincida con `auth_user_id`.
+- El rol, la corredora y el estado de la cuenta (activo, bloqueado) están en `usuario`, no en Auth.
 
-## Integración futura de acceso
+## Protección de la base
 
-- **Inicio de sesión.** Para habilitar el acceso con RUT y contraseña, confirmar cómo se vincula el RUT a una identidad de Supabase Auth y asociar esa identidad a un perfil. La demo no envía credenciales ni crea sesión.
-- **Cierre y expiración.** Conectar el cierre de sesión, invalidar la sesión de la aplicación y la del proveedor según el alcance acordado y aplicar la política prevista de 15 minutos de inactividad.
-- **Recuperación de contraseña.** Conectar el envío de un enlace temporal al canal verificado. Usar una respuesta genérica que no revele si existe la cuenta.
-- **Autorización.** Confirmar el catálogo de permisos y comprobar en el servidor el rol y las corredoras autorizadas para cada consulta y operación.
+- Row Level Security activado en todas las tablas sin políticas (migración 0006): la API REST pública no puede leer ni escribir.
+- Privilegios revocados a `anon` y `authenticated` (migración 0008).
+- Bitácora inmutable por triggers (migración 0003).
 
-## Usuarios, corredoras y vistas previas operativas
+## Estado
 
-La matriz de Usuarios es una referencia del prototipo. Confirmar los permisos definitivos por rol y ámbito antes de conectar cuentas y registros reales.
+| Elemento | Estado |
+| --- | --- |
+| Migraciones 0001 a 0011 | Implementadas. Aplicar con `python manage.py migrate` (ver README) |
+| Buckets `cargas-csv`, `reportes`, `respaldos` | Se crean a mano en el panel de Supabase, privados |
 
-| Pantalla | Campos y filtros para conectar | Permisos y acciones pendientes |
-| --- | --- | --- |
-| Usuarios y roles | ID de usuario y de autenticación, nombre, RUT, corredora, rol y estado de la cuenta. Búsqueda por nombre o RUT y filtros por rol y estado. | Reservar la administración de cuentas al rol autorizado. Conectar alta, Guardar rol, Restablecer clave, Desbloquear y Desactivar, y registrar los cambios administrativos en bitácora. Evitar exponer RUT reales en URL o registros de acceso. |
-| Corredoras | ID, código, razón social, RUT, mercado, conteo de calificaciones propias y priorizadas sobre Bolsa. Búsqueda por razón social o RUT y filtro por mercado. | Autorizar la consulta global de administración y restringir las consultas de cada corredora a su ámbito. Verificar el aislamiento y conectar los conteos usando la regla de prioridad acordada. |
-| Ingreso y cálculo | Ejercicio, instrumento, secuencia, mercado, corredora, RUT del inversionista cuando corresponda, 29 montos y factores resultantes. La vista previa permite buscar por instrumento y ejercicio. | Comprobar rol, corredora y permiso de escritura. Conectar el cálculo, revisión y guardado con auditoría. Antes, aclarar la fórmula y el rango de suma **8–19 frente a 8–16**. |
-| Alertas | ID y estado de alerta, calificación vinculada, instrumento, corredora, ejercicios comparados, factor, valores previo y actual y desviación. Filtros por instrumento y corredora. | Aplicar la visibilidad autorizada y reservar la resolución a perfiles habilitados. Confirmar la regla de detección y conectar Validar, Corregir, notificaciones y bitácora. |
-| Bitácora | ID del evento, fecha y hora, actor con ID y nombre, acción, origen, valores anterior y nuevo y referencia al registro. Filtros por Desde y Hasta inclusivos, acción y nombre o ID de usuario. | Dar acceso de lectura y exportación solo a roles y ámbitos autorizados. Conectar los eventos reales y Exportar. La escritura de eventos corresponde a las operaciones auditadas. |
-| Respaldos | ID del respaldo, fecha y hora, tamaño, cifrado, estado y datos de programación disponibles. Filtro por estado. | Reservar las operaciones al rol de administración autorizado. Conectar historial real, programación, Respaldar ahora, Restaurar y Reintentar. Confirmar cómo se obtienen estos datos del proveedor de respaldos. |
+## Aplicar las migraciones 0010 y 0011
+
+La 0010 solo agrega índices. La 0011 quita cuatro índices duplicados y agrega restricciones nuevas (`ck_reporte_formato`, `ck_archivo_sha256`, `ck_reporte_sha256`, `ck_respaldo_sha256` y el UNIQUE parcial `uq_alerta_abierta`). Detalle en [modelo-datos.md](modelo-datos.md#migraciones). **Si en la base ya hay filas que no cumplen una restricción nueva, la 0011 falla** y no se aplica. Por eso, antes de migrar, revise los datos en **SQL Editor** de Supabase. Las tres consultas deben devolver **cero filas**:
+
+```sql
+-- 1. Reportes con formato distinto de CSV o XLSX (ck_reporte_formato)
+SELECT id, formato FROM reporte_tributario WHERE formato NOT IN ('CSV', 'XLSX');
+
+-- 2. Más de una alerta ABIERTA para la misma calificación y factor (uq_alerta_abierta)
+SELECT calificacion_id, numero_factor, count(*) AS abiertas
+FROM alerta
+WHERE estado = 'ABIERTA'
+GROUP BY calificacion_id, numero_factor
+HAVING count(*) > 1;
+
+-- 3. sha256 que no es vacío ni 64 caracteres hexadecimales en minúsculas (ck_*_sha256)
+SELECT 'archivo_importacion' AS tabla, id, sha256 FROM archivo_importacion WHERE sha256 !~ '^([0-9a-f]{64})?$'
+UNION ALL
+SELECT 'reporte_tributario', id, sha256 FROM reporte_tributario WHERE sha256 !~ '^([0-9a-f]{64})?$'
+UNION ALL
+SELECT 'respaldo', id, sha256 FROM respaldo WHERE sha256 !~ '^([0-9a-f]{64})?$';
+```
+
+Si alguna devuelve filas, corrija esos datos antes de migrar. Por ejemplo, en las alertas duplicadas deje una sola ABIERTA y resuelva las demás desde la pantalla **Alertas**, para que quede el registro en la bitácora. Luego, con el `.env` apuntando a Supabase:
+
+```bash
+python manage.py migrate
+python manage.py showmigrations calificaciones
+```
+
+`showmigrations` debe mostrar `[X]` en `0010_indices_consultas` y `0011_integridad_indices_y_restricciones`.
+
+## Dónde seguir leyendo
+
+| Tema | Documento |
+| --- | --- |
+| Preparar Supabase paso a paso | [README → Preparar Supabase](../README.md#preparar-supabase) |
+| Variables de entorno | [README → Variables de entorno](../README.md#variables-de-entorno) |
+| Componentes y flujos | [arquitectura.md](arquitectura.md) |
+| Tablas, relaciones y migraciones | [modelo-datos.md](modelo-datos.md) |
+| RLS, privilegios y controles de seguridad | [seguridad.md](seguridad.md) |
+| Respaldos y rotación de claves | [operacion.md](operacion.md) |
