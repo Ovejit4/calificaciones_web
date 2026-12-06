@@ -7,6 +7,7 @@
   <title>Acceso | NUAM</title>
   {% include "portal/_tema_head.html" %}
   <link rel="stylesheet" href="{% estatico 'portal/base.css' %}">
+  <script src="{% estatico 'portal/acceso.js' %}" defer></script>
 </head>
 <body>
   <div class="acceso-barra">{% include "portal/_boton_tema.html" %}</div>
@@ -37,7 +38,13 @@
 
           <div class="mb-3">
             <label class="form-label" for="contrasena">Contraseña</label>
-            <input class="form-control{% if mensaje == "Credenciales inválidas" %} is-invalid{% endif %}" id="contrasena" name="contrasena" type="password" autocomplete="current-password" required{% if mensaje == "Credenciales inválidas" %} aria-invalid="true" aria-describedby="acceso-error"{% endif %}>
+            <div class="input-group campo-contrasena{% if mensaje == "Credenciales inválidas" %} has-validation{% endif %}">
+              <input class="form-control{% if mensaje == "Credenciales inválidas" %} is-invalid{% endif %}" id="contrasena" name="contrasena" type="password" autocomplete="current-password" required{% if mensaje == "Credenciales inválidas" %} aria-invalid="true" aria-describedby="acceso-error"{% endif %}>
+              <button class="btn btn-outline-secondary boton-ver-contrasena" type="button" aria-controls="contrasena" aria-pressed="false" aria-label="Mostrar contraseña" title="Mostrar contraseña" hidden>
+                <svg class="icono-ojo" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="icono-ojo-tachado" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </div>
           </div>
 
           {% if mensaje %}

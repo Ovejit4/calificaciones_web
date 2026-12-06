@@ -432,6 +432,9 @@ class AdaptacionesBackendTests(TestCase):
             'name="rut" type="text" inputmode="text" autocomplete="username" placeholder="12.345.678-5"',
         )
         self.assertContains(respuesta, 'name="correo" type="email"')
+        # Botón "ojo" para mostrar la contraseña (oculto sin JavaScript).
+        self.assertContains(respuesta, 'aria-controls="contrasena" aria-pressed="false" aria-label="Mostrar contraseña"')
+        self.assertContains(respuesta, "portal/acceso.js")
         self.assertContains(respuesta, "Ingresa tu RUT o tu correo (basta uno; si escribes ambos, se usa el RUT).")
 
     def test_acceso_usa_correo_mientras_el_backend_no_lee_rut(self):
