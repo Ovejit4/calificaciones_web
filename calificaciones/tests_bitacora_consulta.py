@@ -43,6 +43,25 @@ class BitacoraConsultaTests(TestCase):
         self.assertEqual(self.ids(desde="2026-04-04"), {self.e2.pk, self.e3.pk, self.e4.pk})
         self.assertEqual(self.ids(hasta="2026-04-03"), {self.e1.pk})
 
+    def test_bordes_del_dia_hasta_en_pantalla_y_csv(self):
+        # 23:59:59 del día "hasta" entra; 00:00:00 del día siguiente no.
+        ultimo = evento_en(datetime(2026, 4, 4, 23, 59, 59, tzinfo=SANTIAGO), self.bruno, auditoria.CREAR)
+        siguiente = evento_en(datetime(2026, 4, 5, 0, 0, 0, tzinfo=SANTIAGO), self.bruno, auditoria.CREAR)
+        en_pantalla = self.ids(desde="2026-04-04", hasta="2026-04-04")
+        self.assertEqual(en_pantalla, {self.e2.pk, self.e3.pk, ultimo.pk})
+        self.assertNotIn(siguiente.pk, en_pantalla)
+        self.assertIn(siguiente.pk, self.ids(desde="2026-04-05"))
+        respuesta = self.client.get(reverse("bitacora_exportar"), {"desde": "2026-04-04", "hasta": "2026-04-04"})
+        filas = csv.DictReader(io.StringIO(respuesta.content.decode("utf-8-sig")))
+        self.assertEqual({int(fila["id"]) for fila in filas}, {self.e2.pk, self.e3.pk, ultimo.pk})
+
+    def test_dia_sin_hora_00_por_cambio_de_horario(self):
+        # 06-09-2026: en Santiago se salta de 00:00 a 01:00 (-04 a -03).
+        antes = evento_en(datetime(2026, 9, 5, 23, 59, 59, tzinfo=SANTIAGO), self.bruno, auditoria.CREAR)
+        primero = evento_en(datetime.fromisoformat("2026-09-06T01:00:00-03:00"), self.bruno, auditoria.CREAR)
+        self.assertEqual(self.ids(desde="2026-09-06", hasta="2026-09-06"), {primero.pk})
+        self.assertEqual(self.ids(desde="2026-09-05", hasta="2026-09-05"), {antes.pk})
+
     def test_fecha_final_anterior_a_la_inicial(self):
         respuesta = self.client.get(reverse("bitacora"), {"desde": "2026-04-05", "hasta": "2026-04-04"})
         self.assertContains(respuesta, MENSAJE_RANGO)

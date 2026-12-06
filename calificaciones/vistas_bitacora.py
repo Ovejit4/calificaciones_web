@@ -9,6 +9,7 @@ En pantalla cada evento trae una descripción legible y un resumen de cambios
 """
 import csv
 import json
+from datetime import datetime, time, timedelta
 
 from django import forms
 from django.core.paginator import Paginator
@@ -31,6 +32,16 @@ COLUMNAS_CSV = [
     "id", "fecha_hora", "usuario_id", "usuario", "accion", "descripcion", "origen",
     "calificacion_id", "valor_anterior", "valor_nuevo",
 ]
+
+
+def inicio_del_dia(fecha):
+    """00:00 local (zona del proyecto) del día dado, como datetime consciente.
+
+    Si ese día no existió la 00:00 (en Chile el cambio de horario salta de
+    00:00 a 01:00), zoneinfo toma el desfase anterior al salto, que equivale
+    a la 01:00 real: el primer instante de ese día local.
+    """
+    return datetime.combine(fecha, time.min, tzinfo=timezone.get_current_timezone())
 
 
 class FiltrosBitacora(forms.Form):
@@ -56,11 +67,14 @@ class FiltrosBitacora(forms.Form):
 
     def filtrar(self, eventos):
         datos = self.cleaned_data
-        # __date usa la zona horaria del proyecto: el rango incluye ambos días completos.
+        # Límites datetime en la zona del proyecto (America/Santiago): desde las
+        # 00:00 del día "desde" hasta antes de las 00:00 del día siguiente a
+        # "hasta", así el rango incluye ambos días completos y la consulta puede
+        # usar el índice ix_bitacora_fecha (fecha_hora__date no lo usa).
         if datos["desde"]:
-            eventos = eventos.filter(fecha_hora__date__gte=datos["desde"])
+            eventos = eventos.filter(fecha_hora__gte=inicio_del_dia(datos["desde"]))
         if datos["hasta"]:
-            eventos = eventos.filter(fecha_hora__date__lte=datos["hasta"])
+            eventos = eventos.filter(fecha_hora__lt=inicio_del_dia(datos["hasta"] + timedelta(days=1)))
         if datos["accion"]:
             eventos = eventos.filter(accion=datos["accion"])
         usuario = datos["usuario"].strip()

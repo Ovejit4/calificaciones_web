@@ -22,6 +22,12 @@ def dominio(campo, opciones):
     return Q(**{f"{campo}__in": [clave for clave, _ in opciones]})
 
 
+def sha256_valido(campo="sha256"):
+    """Condición para una CheckConstraint: 64 caracteres hex en minúsculas
+    (hashlib...hexdigest()) o vacío mientras el archivo no existe."""
+    return Q(**{f"{campo}__regex": r"^([0-9a-f]{64})?$"})
+
+
 # Clase base: no crea tabla. Las demás clases heredan estos 4 campos.
 class Trazabilidad(models.Model):
     creado_en = models.DateTimeField(auto_now_add=True)
@@ -126,6 +132,7 @@ class ArchivoImportacion(Trazabilidad):
         db_table = "archivo_importacion"
         constraints = [
             models.CheckConstraint(condition=dominio("estado", ESTADOS_ARCHIVO), name="ck_archivo_estado"),
+            models.CheckConstraint(condition=sha256_valido(), name="ck_archivo_sha256"),
         ]
 
     def __str__(self):
@@ -147,8 +154,9 @@ ESTADOS_CALIFICACION = [
 class CalificacionTributaria(Trazabilidad):
     ORIGENES = ORIGENES_CALIFICACION
 
+    # Sin índice propio: lo cubre el prefijo de uq_calificacion_negocio (I2).
     corredora = models.ForeignKey(
-        Corredora, on_delete=models.PROTECT, related_name="calificaciones"
+        Corredora, on_delete=models.PROTECT, related_name="calificaciones", db_index=False
     )
     ejercicio = models.PositiveSmallIntegerField()
     instrumento = models.CharField(max_length=50)
@@ -167,6 +175,14 @@ class CalificacionTributaria(Trazabilidad):
 
     class Meta:
         db_table = "calificacion_tributaria"
+        # (corredora, ejercicio) y la búsqueda por clave de negocio ya los cubre
+        # uq_calificacion_negocio por su prefijo; estos cubren lo que no.
+        indexes = [
+            # Conteos por estado del inicio (conteos_por_estado) y EN_REVISION con alertas.
+            models.Index(fields=["estado"], name="ix_calificacion_estado"),
+            # Reportes elegibles (ejercicio = periodo, estado <> PENDIENTE) y filtro por ejercicio.
+            models.Index(fields=["ejercicio", "estado"], name="ix_calificacion_ejer_estado"),
+        ]
         constraints = [
             # Clave de negocio: no se puede repetir esta combinación
             models.UniqueConstraint(
@@ -280,8 +296,9 @@ def _registrar_o_revertir(usuario, accion, origen, **datos):
 
 
 class MontoCalificacion(Trazabilidad):
+    # Sin índice propio: lo cubre el prefijo de uq_monto_numero (I2).
     calificacion = models.ForeignKey(
-        CalificacionTributaria, on_delete=models.CASCADE, related_name="montos"
+        CalificacionTributaria, on_delete=models.CASCADE, related_name="montos", db_index=False
     )
     numero_monto = models.PositiveSmallIntegerField()
     valor = models.DecimalField(max_digits=18, decimal_places=2)
@@ -300,8 +317,9 @@ class MontoCalificacion(Trazabilidad):
 
 
 class FactorCalificacion(Trazabilidad):
+    # Sin índice propio: lo cubre el prefijo de uq_factor_numero (I2).
     calificacion = models.ForeignKey(
-        CalificacionTributaria, on_delete=models.CASCADE, related_name="factores"
+        CalificacionTributaria, on_delete=models.CASCADE, related_name="factores", db_index=False
     )
     numero_factor = models.PositiveSmallIntegerField()
     valor = models.DecimalField(max_digits=9, decimal_places=8)
@@ -335,6 +353,11 @@ TIPOS_REPORTE = [
     ("DJ1922", "DJ 1922"),
     ("CERT70", "Certificado 70"),
 ]
+# Formatos de archivo de los reportes (reportes.FORMATOS usa estas claves).
+FORMATOS_REPORTE = [
+    ("CSV", "CSV"),
+    ("XLSX", "Excel (formato SII)"),
+]
 
 
 class ReporteTributario(Trazabilidad):
@@ -362,11 +385,17 @@ class ReporteTributario(Trazabilidad):
 
     class Meta:
         db_table = "reporte_tributario"
+        indexes = [
+            # Historial: order_by("-fecha_generacion", "-pk") (Admin, Analista, Auditor).
+            models.Index(fields=["fecha_generacion", "id"], name="ix_reporte_fecha"),
+        ]
         constraints = [
             models.CheckConstraint(condition=dominio("tipo", TIPOS_REPORTE), name="ck_reporte_tipo"),
             models.CheckConstraint(
                 condition=dominio("estado_archivo", ESTADOS_ARCHIVO), name="ck_reporte_estado_archivo",
             ),
+            models.CheckConstraint(condition=dominio("formato", FORMATOS_REPORTE), name="ck_reporte_formato"),
+            models.CheckConstraint(condition=sha256_valido(), name="ck_reporte_sha256"),
         ]
 
     def __str__(self):
@@ -383,8 +412,9 @@ class ReporteTributario(Trazabilidad):
 class ReporteCalificacion(Trazabilidad):
     # Clave primaria compuesta (requiere Django 5.2 o superior)
     pk = models.CompositePrimaryKey("reporte_id", "calificacion_id")
+    # Sin índice propio: lo cubre el prefijo de la clave primaria (I2).
     reporte = models.ForeignKey(
-        ReporteTributario, on_delete=models.CASCADE, related_name="detalle"
+        ReporteTributario, on_delete=models.CASCADE, related_name="detalle", db_index=False
     )
     calificacion = models.ForeignKey(
         CalificacionTributaria, on_delete=models.PROTECT, related_name="en_reportes"
@@ -410,6 +440,12 @@ class BitacoraAuditoria(models.Model):
 
     class Meta:
         db_table = "bitacora_auditoria"
+        indexes = [
+            # Consulta de bitácora: order_by("-fecha_hora", "-pk") y rango de fechas.
+            models.Index(fields=["fecha_hora", "id"], name="ix_bitacora_fecha"),
+            # Filtro por acción con el mismo orden y lista de acciones (distinct).
+            models.Index(fields=["accion", "fecha_hora"], name="ix_bitacora_accion_fecha"),
+        ]
 
     def __str__(self):
         return f"{self.accion} - {self.fecha_hora}"
@@ -452,6 +488,13 @@ class Alerta(Trazabilidad):
         indexes = [models.Index(fields=["estado"], name="ix_alerta_estado")]
         constraints = [
             models.CheckConstraint(condition=dominio("estado", ESTADOS_ALERTA), name="ck_alerta_estado"),
+            # Una sola alerta ABIERTA por calificación y factor (alertas.evaluar_alertas
+            # actualiza la abierta en vez de crear otra).
+            models.UniqueConstraint(
+                fields=["calificacion", "numero_factor"],
+                condition=Q(estado="ABIERTA"),
+                name="uq_alerta_abierta",
+            ),
         ]
 
     def __str__(self):
@@ -494,9 +537,16 @@ class Respaldo(models.Model):
     class Meta:
         db_table = "respaldo"
         ordering = ["-fecha"]
+        indexes = [
+            # Historial y último respaldo: order_by("-fecha", "-pk").
+            models.Index(fields=["fecha", "id"], name="ix_respaldo_fecha"),
+            # Filtro por estado del historial y último COMPLETADO, con el mismo orden.
+            models.Index(fields=["estado", "fecha"], name="ix_respaldo_estado_fecha"),
+        ]
         constraints = [
             models.CheckConstraint(condition=dominio("estado", ESTADOS_RESPALDO), name="ck_respaldo_estado"),
             models.CheckConstraint(condition=dominio("tipo", TIPOS_RESPALDO), name="ck_respaldo_tipo"),
+            models.CheckConstraint(condition=sha256_valido(), name="ck_respaldo_sha256"),
         ]
 
     def __str__(self):

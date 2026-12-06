@@ -296,6 +296,22 @@ class HoraProgramadaTests(BaseRespaldos):
         Respaldo.objects.create(tipo="PROGRAMADO", estado="COMPLETADO", fecha=a_las("2026-12-05 00:03"))
         self.assertIn("ya existe", respaldos.motivo_omitir_programado(a_las("2026-12-05 00:30")))
 
+    def test_bordes_del_dia_local_al_buscar_el_programado(self):
+        # 23:59:59 del día anterior y 00:00 del día siguiente no cuentan para el 05-12.
+        Respaldo.objects.create(tipo="PROGRAMADO", estado="COMPLETADO", fecha=a_las("2026-12-04 23:59:59"))
+        Respaldo.objects.create(tipo="PROGRAMADO", estado="COMPLETADO", fecha=a_las("2026-12-06 00:00"))
+        self.assertIsNone(respaldos.motivo_omitir_programado(a_las("2026-12-05 00:30")))
+        # 00:00:00 en punto ya es del 05-12.
+        Respaldo.objects.create(tipo="PROGRAMADO", estado="COMPLETADO", fecha=a_las("2026-12-05 00:00"))
+        self.assertIn("ya existe", respaldos.motivo_omitir_programado(a_las("2026-12-05 00:30")))
+
+    def test_dia_sin_hora_00_cuenta_desde_la_01(self):
+        # 06-09-2026: no existe la 00:00 local; el día empieza a la 01:00 (-03).
+        Respaldo.objects.create(tipo="PROGRAMADO", estado="COMPLETADO", fecha=a_las("2026-09-05 23:59:59"))
+        self.assertIsNone(respaldos.motivo_omitir_programado(a_las("2026-09-06 01:30")))
+        Respaldo.objects.create(tipo="PROGRAMADO", estado="COMPLETADO", fecha=a_las("2026-09-06 01:00"))
+        self.assertIn("ya existe", respaldos.motivo_omitir_programado(a_las("2026-09-06 01:30")))
+
     def test_endpoint_fuera_de_hora_responde_omitido(self):
         with mock.patch("django.utils.timezone.now", return_value=a_las("2026-12-05 03:00")):
             respuesta = self.client.get(reverse("respaldo_programado"), HTTP_AUTHORIZATION="Bearer secreto-cron")

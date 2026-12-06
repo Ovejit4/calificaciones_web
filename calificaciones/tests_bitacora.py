@@ -111,7 +111,7 @@ class CrearModificarEliminarTests(BaseBitacora):
     def test_eliminar_con_reporte_asociado_lanza_protected_error(self):
         calificacion = self.crear_calificacion()
         reporte = ReporteTributario.objects.create(
-            tipo="DJ1949", periodo=2025, formato="PDF",
+            tipo="DJ1949", periodo=2025, formato="CSV",
             corredora=self.corredora, generado_por=self.usuario,
         )
         ReporteCalificacion.objects.create(reporte=reporte, calificacion=calificacion)

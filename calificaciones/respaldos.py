@@ -332,7 +332,11 @@ def motivo_omitir_programado(ahora=None):
     )
     if not hora_valida:
         return f"fuera de la hora programada (son las {local:%H:%M} en America/Santiago)"
-    if Respaldo.objects.filter(tipo="PROGRAMADO", estado="COMPLETADO", fecha__date=local.date()).exists():
+    # Límites del día local como datetime (usa ix_respaldo_estado_fecha).
+    zona = timezone.get_current_timezone()
+    inicio = datetime.combine(local.date(), time.min, tzinfo=zona)
+    fin = datetime.combine(local.date() + timedelta(days=1), time.min, tzinfo=zona)
+    if Respaldo.objects.filter(tipo="PROGRAMADO", estado="COMPLETADO", fecha__gte=inicio, fecha__lt=fin).exists():
         return f"ya existe un respaldo programado completado el {local:%d-%m-%Y}"
     return None
 

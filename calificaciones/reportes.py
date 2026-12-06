@@ -43,7 +43,7 @@ from cargas import almacenamiento
 
 from . import auditoria
 from .exportacion import celda_csv, neutralizar_celda
-from .models import ReporteCalificacion, ReporteTributario
+from .models import FORMATOS_REPORTE, ReporteCalificacion, ReporteTributario
 from .validadores import DECIMALES_FACTOR, FACTOR_MAX, FACTOR_MIN, normalizar_rut, validar_rut
 from .vistas_mantenedor import calificaciones_visibles
 
@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 TIPOS = dict(ReporteTributario.TIPOS)
 FORMATO_CSV = "CSV"
 FORMATO_XLSX = "XLSX"
-FORMATOS = {FORMATO_CSV: "CSV", FORMATO_XLSX: "Excel (formato SII)"}
+FORMATOS = dict(FORMATOS_REPORTE)  # {FORMATO_CSV: "CSV", FORMATO_XLSX: "Excel (formato SII)"}
 MIME_CSV = "text/csv"
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 # Formato -> (tipo MIME del archivo, extensión).

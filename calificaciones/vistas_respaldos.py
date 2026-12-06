@@ -140,7 +140,7 @@ def _cron_autorizado(request):
 def respaldo_programado(request):
     """Respaldo diario a la medianoche (RF-54, HU-09), llamado por Vercel Cron.
 
-    Vercel lo llama cada hora (vercel.json); solo a la hora 00 de
+    Vercel lo llama a las 03 y 04 UTC (vercel.json); solo a la hora 00 de
     America/Santiago y si aún no hay un programado completado ese día se
     genera el respaldo. En otro caso responde 200 con estado "omitido".
     """

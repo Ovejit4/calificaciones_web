@@ -220,7 +220,7 @@ class EdicionYEliminacionTests(BaseMantenedor):
     def test_no_elimina_calificacion_incluida_en_reporte(self):
         calificacion = self.crear(self.corredora_a)
         reporte = ReporteTributario.objects.create(
-            tipo="DJ1949", periodo=2025, formato="PDF", corredora=self.corredora_a, generado_por=self.admin,
+            tipo="DJ1949", periodo=2025, formato="CSV", corredora=self.corredora_a, generado_por=self.admin,
         )
         ReporteCalificacion.objects.create(reporte=reporte, calificacion=calificacion)
         iniciar_sesion(self.client, self.admin)
