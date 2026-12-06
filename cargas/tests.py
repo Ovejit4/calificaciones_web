@@ -1,13 +1,19 @@
 from urllib.parse import unquote
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, SimpleTestCase
+from django.test import Client, TestCase
 from django.urls import reverse
+
+from calificaciones.sesion_pruebas import crear_usuario, iniciar_sesion
 
 from .csv_carga import LIMITE_BYTES
 
 
-class PrevalidacionCSVTests(SimpleTestCase):
+class PrevalidacionCSVTests(TestCase):
+    def setUp(self):
+        self.usuario = crear_usuario("ANALISTA")
+        iniciar_sesion(self.client, self.usuario)
+
     def subir(self, contenido, nombre="prueba.csv"):
         return self.client.post(reverse("carga"), {
             "archivo": SimpleUploadedFile(nombre, contenido, content_type="text/csv"),
@@ -21,10 +27,12 @@ class PrevalidacionCSVTests(SimpleTestCase):
 
     def test_post_exige_csrf(self):
         cliente = Client(enforce_csrf_checks=True)
+        iniciar_sesion(cliente, self.usuario)
         self.assertEqual(cliente.post(reverse("carga")).status_code, 403)
 
     def test_formulario_permite_carga_con_token_csrf(self):
         cliente = Client(enforce_csrf_checks=True)
+        iniciar_sesion(cliente, self.usuario)
         cliente.get(reverse("carga"))
         respuesta = cliente.post(reverse("carga"), {
             "csrfmiddlewaretoken": cliente.cookies["csrftoken"].value,
@@ -83,8 +91,9 @@ class PrevalidacionCSVTests(SimpleTestCase):
             [(error.linea, error.campo) for error in resultado.errores_filas],
             [(3, "Factor 8"), (3, "Factor 16"), (3, "Factor 19")],
         )
-        self.assertContains(respuesta, "El factor debe estar entre 0 y 1.", count=2)
-        self.assertContains(respuesta, "Se permiten hasta ocho decimales.")
+        self.assertContains(respuesta, "Formato de dato inválido en la fila 3, columna 2 (Factor 8): el factor debe estar entre 0 y 1")
+        self.assertContains(respuesta, "Formato de dato inválido en la fila 3, columna 3 (Factor 16): el factor debe estar entre 0 y 1")
+        self.assertContains(respuesta, "Formato de dato inválido en la fila 3, columna 4 (Factor 19): se permiten hasta ocho decimales")
 
     def test_tipos_y_anchura_de_filas_con_reporte_sin_valores(self):
         respuesta = self.subir(
@@ -97,7 +106,7 @@ class PrevalidacionCSVTests(SimpleTestCase):
         self.assertContains(respuesta, 'download="reporte-prevalidacion.txt"')
         resultado = respuesta.context["resultado"]
         reporte = unquote(resultado.enlace_reporte)
-        self.assertIn("Línea 2, columna 4 (Factor 10): Se espera un número decimal.", reporte)
+        self.assertIn("Formato de dato inválido en la fila 2, columna 4 (Factor 10): se espera un número decimal", reporte)
         self.assertIn("Línea 3: Se esperaban 4 columnas y se encontraron 2.", reporte)
         self.assertIn("Línea 4: La fila no contiene datos.", reporte)
         self.assertNotIn("FICTICIO", reporte)

@@ -1,46 +1,58 @@
-{% load static %}
+{% load estaticos %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Acceso | NUAM</title>
-  <link rel="stylesheet" href="{% static 'portal/acceso.css' %}">
+  {% include "portal/_tema_head.html" %}
+  <link rel="stylesheet" href="{% estatico 'portal/base.css' %}">
+  <script src="{% estatico 'portal/acceso.js' %}" defer></script>
 </head>
 <body>
-  <main class="acceso-page">
-    <section class="acceso-card" aria-labelledby="acceso-titulo">
-      <header class="acceso-brand" aria-label="NUAM Calificaciones tributarias">
-        <span class="acceso-brand-mark" aria-hidden="true">N</span>
-        <div class="acceso-brand-text">
-          <p class="acceso-brand-name">NUAM</p>
-          <p class="acceso-brand-sub">Calificaciones tributarias</p>
-        </div>
-      </header>
+  <div class="acceso-barra">{% include "portal/_boton_tema.html" %}</div>
+  <main class="acceso-page container">
+    <section class="card acceso-card" aria-labelledby="acceso-titulo">
+      <div class="card-body">
+        <header class="brand mb-4 px-0" aria-label="NUAM Calificaciones tributarias">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          <div class="brand-text">NUAM<small>Calificaciones tributarias</small></div>
+        </header>
 
-      <p class="acceso-demo" role="status">Pantalla de demostración. La autenticación real está pendiente de implementación.</p>
+        <h1 id="acceso-titulo" class="acceso-titulo">Ingresa a tu cuenta</h1>
+        <div class="alert alert-info">Tu sesión se cierra tras 15 minutos sin actividad.</div>
 
-      <h1 id="acceso-titulo">Ingresa a tu cuenta</h1>
-      <p class="acceso-policy">Tu sesión se cierra tras 15 minutos sin actividad como política prevista.</p>
+        <form method="post" action="{% url 'ingresar' %}">
+          {% csrf_token %}
 
-      <div class="acceso-alert" aria-label="Ejemplo de mensaje de error">
-        <p class="acceso-alert-label">Ejemplo</p>
-        <p>Credenciales inválidas</p>
-      </div>
+          <div class="mb-3">
+            <label class="form-label" for="rut">RUT</label>
+            <input class="form-control" id="rut" name="rut" type="text" inputmode="text" autocomplete="username" placeholder="12.345.678-5" maxlength="12" spellcheck="false" aria-describedby="acceso-ayuda">
+          </div>
 
-      <div class="acceso-field">
-        <label class="acceso-label" for="rut">RUT</label>
-        <input class="acceso-input" id="rut" name="rut" type="text" autocomplete="username" inputmode="text" disabled value="" aria-disabled="true">
-      </div>
+          <div class="mb-3">
+            <label class="form-label" for="correo">Correo</label>
+            <input class="form-control" id="correo" name="correo" type="email" autocomplete="email" placeholder="nombre@correo.cl" maxlength="254" spellcheck="false" aria-describedby="acceso-ayuda">
+            <div class="form-text" id="acceso-ayuda">Ingresa tu RUT o tu correo (basta uno; si escribes ambos, se usa el RUT).</div>
+          </div>
 
-      <div class="acceso-field">
-        <label class="acceso-label" for="contrasena">Contraseña</label>
-        <input class="acceso-input" id="contrasena" name="contrasena" type="password" autocomplete="current-password" disabled value="" aria-disabled="true">
-      </div>
+          <div class="mb-3">
+            <label class="form-label" for="contrasena">Contraseña</label>
+            <div class="input-group campo-contrasena{% if mensaje == "Credenciales inválidas" %} has-validation{% endif %}">
+              <input class="form-control{% if mensaje == "Credenciales inválidas" %} is-invalid{% endif %}" id="contrasena" name="contrasena" type="password" autocomplete="current-password" required{% if mensaje == "Credenciales inválidas" %} aria-invalid="true" aria-describedby="acceso-error"{% endif %}>
+              <button class="btn btn-outline-secondary boton-ver-contrasena" type="button" aria-controls="contrasena" aria-pressed="false" aria-label="Mostrar contraseña" title="Mostrar contraseña" hidden>
+                <svg class="icono-ojo" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="icono-ojo-tachado" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </div>
+          </div>
 
-      <div class="acceso-actions">
-        <button class="acceso-button" type="button" disabled aria-disabled="true">Ingresar</button>
-        <a class="acceso-button acceso-button-secondary" href="{% url 'inicio' %}">Ver demostración</a>
+          {% if mensaje %}
+            <div class="alert alert-danger" role="alert" id="acceso-error">{{ mensaje }}</div>
+          {% endif %}
+
+          <button class="btn btn-primary w-100 mt-2" type="submit">Ingresar</button>
+        </form>
       </div>
     </section>
   </main>
