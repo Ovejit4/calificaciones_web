@@ -114,7 +114,8 @@ def acceso(request):
     expirada = sesion_expirada(request)
     if expirada and not mensaje:
         mensaje = "Sesión expirada, ingrese nuevamente"
-    respuesta = render(request, "portal/acceso.html", {"mensaje": mensaje})
+    aviso = "Contraseña guardada. Ya puedes ingresar." if request.GET.get("aviso") == "clave" else None
+    respuesta = render(request, "portal/acceso.html", {"mensaje": mensaje, "aviso": aviso})
     if expirada:
         olvidar_sesion_iniciada(respuesta)
     return respuesta

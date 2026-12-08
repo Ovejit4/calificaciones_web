@@ -1,6 +1,7 @@
 from django.urls import path
 
 from calificaciones.acceso import ingresar
+from calificaciones.clave import definir_clave
 from calificaciones.permisos import salir
 from calificaciones import vistas_admin, vistas_bitacora, vistas_reportes, vistas_respaldos
 from calificaciones.vistas_mantenedor import (
@@ -45,4 +46,5 @@ urlpatterns = [
     path("respaldos/programado/", vistas_respaldos.respaldo_programado, name="respaldo_programado"),
     path("ingresar/", ingresar, name="ingresar"),
     path("salir/", salir, name="salir"),
+    path("clave/", definir_clave, name="definir_clave"),
 ]

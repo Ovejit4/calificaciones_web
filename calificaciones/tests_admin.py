@@ -59,7 +59,7 @@ class AltaUsuarioTests(BaseAdmin):
         self.assertEqual(str(nuevo.auth_user_id), auth_id)
         self.assertEqual(nuevo.creado_por, self.admin)
         crear.assert_called_once_with("ana@nuam.cl", "Ana Pérez")
-        recuperar.assert_called_once_with("ana@nuam.cl")
+        recuperar.assert_called_once_with("ana@nuam.cl", "http://testserver/clave/")
         eliminar.assert_not_called()
         evento = self.eventos(auditoria.ALTA_USUARIO).get()
         self.assertEqual(evento.usuario, self.admin)
@@ -123,8 +123,11 @@ class SupabaseAuthTests(TestCase):
     @mock.patch.object(supabase_auth, "urlopen")
     def test_recuperacion_y_correo_ya_registrado(self, urlopen):
         urlopen.return_value.__enter__.return_value = io.BytesIO(b"{}")
-        supabase_auth.enviar_recuperacion("a@b.cl")
-        self.assertEqual(urlopen.call_args.args[0].full_url, "https://ejemplo.supabase.co/auth/v1/recover")
+        supabase_auth.enviar_recuperacion("a@b.cl", "https://nuam.example/clave/")
+        self.assertEqual(
+            urlopen.call_args.args[0].full_url,
+            "https://ejemplo.supabase.co/auth/v1/recover?redirect_to=https%3A%2F%2Fnuam.example%2Fclave%2F",
+        )
         urlopen.side_effect = HTTPError("u", 422, "x", {}, None)
         with self.assertLogs("calificaciones.supabase_auth", "ERROR"), \
                 self.assertRaisesMessage(supabase_auth.ErrorSupabaseAuth, "ya está registrado"):
@@ -214,7 +217,7 @@ class CambiosDeUsuarioTests(BaseAdmin):
     def test_restablecer_clave_envia_correo_y_registra(self, recuperar):
         respuesta = self.accion(self.analista, "restablecer")
         self.assertRedirects(respuesta, reverse("usuarios") + "?aviso=restablecer", fetch_redirect_response=False)
-        recuperar.assert_called_once_with(self.analista.email)
+        recuperar.assert_called_once_with(self.analista.email, "http://testserver/clave/")
         self.assertEqual(self.eventos(auditoria.RESTABLECER_CLAVE).get().valor_nuevo["usuario_id"], self.analista.pk)
 
     @mock.patch.object(supabase_auth, "enviar_recuperacion")

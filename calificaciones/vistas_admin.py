@@ -99,6 +99,11 @@ def usuarios(request):
     })
 
 
+def _url_definir_clave(request):
+    # El host ya fue validado contra DJANGO_ALLOWED_HOSTS.
+    return request.build_absolute_uri(reverse("definir_clave"))
+
+
 @require_http_methods(["GET", "HEAD", "POST"])
 def usuario_nuevo(request):
     admin = request.usuario
@@ -112,7 +117,7 @@ def usuario_nuevo(request):
         else:
             if _guardar_alta(formulario, auth_id, admin):
                 try:
-                    supabase_auth.enviar_recuperacion(datos["email"])
+                    supabase_auth.enviar_recuperacion(datos["email"], _url_definir_clave(request))
                 except supabase_auth.ErrorSupabaseAuth:
                     return _con_parametro("usuarios", "aviso", "creado_sin_correo")
                 return _con_parametro("usuarios", "aviso", "creado")
@@ -244,7 +249,7 @@ def usuario_accion(request, pk, accion):
             )
             if accion == "restablecer":
                 # Última operación: si Supabase falla, se revierte el evento.
-                supabase_auth.enviar_recuperacion(usuario.email)
+                supabase_auth.enviar_recuperacion(usuario.email, _url_definir_clave(request))
     except auditoria.ErrorAuditoria as error:
         logger.error(
             "Falló la bitácora en la acción %s sobre usuario id=%s: error=%s", accion, pk, auditoria.tipo_error(error),

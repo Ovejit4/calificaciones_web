@@ -22,6 +22,8 @@
         <h1 id="acceso-titulo" class="acceso-titulo">Ingresa a tu cuenta</h1>
         <div class="alert alert-info">Tu sesión se cierra tras 15 minutos sin actividad.</div>
 
+        {% if aviso %}<div class="alert alert-success" role="status">{{ aviso }}</div>{% endif %}
+
         <form method="post" action="{% url 'ingresar' %}">
           {% csrf_token %}
 

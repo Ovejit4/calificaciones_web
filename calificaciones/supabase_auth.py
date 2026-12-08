@@ -12,7 +12,7 @@ import json
 import logging
 import os
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 logger = logging.getLogger(__name__)
@@ -89,6 +89,9 @@ def eliminar_usuario_auth(auth_id):
     _llamar("DELETE", f"/auth/v1/admin/users/{quote(str(auth_id))}")
 
 
-def enviar_recuperacion(correo):
-    """Envía el correo para definir o restablecer la contraseña."""
-    _llamar("POST", "/auth/v1/recover", {"email": correo})
+def enviar_recuperacion(correo, volver_a):
+    """Envía el correo para definir o restablecer la contraseña.
+
+    volver_a es la pantalla de NUAM que abre el enlace del correo. Debe estar
+    en las Redirect URLs del proyecto; si no, Supabase usa la Site URL."""
+    _llamar("POST", "/auth/v1/recover?" + urlencode({"redirect_to": volver_a}), {"email": correo})
