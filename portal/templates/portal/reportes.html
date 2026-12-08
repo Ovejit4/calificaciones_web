@@ -1,55 +1,69 @@
 {% extends "portal/base.html" %}
+{% load formularios %}
 {% block titulo %}Reportes y certificados{% endblock %}
 
 {% block contenido %}
-  <section class="panel" aria-labelledby="titulo-reportes">
+  <section aria-labelledby="titulo-reportes">
     <header class="page-head">
-      <div>
-        <h1 id="titulo-reportes">Reportes y certificados</h1>
-        <p class="sub">Consulta ejemplos de DJ 1949, DJ 1922 y Certificado 70.</p>
-      </div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <h1 id="titulo-reportes">Reportes y certificados</h1>
+      <p class="sub">Genera los documentos para el SII o para tus inversionistas.</p>
     </header>
-    <form class="filter-grid" method="get" action="{% url 'reportes' %}">
-      {% for campo in formulario %}
-        <div class="filter-label">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
-      {% endfor %}
-      <div class="actions">
-        <button class="button" type="submit">Revisar selección</button>
-        {% if formulario.is_bound %}<a class="button secondary" href="{% url 'reportes' %}">Limpiar selección</a>{% endif %}
+
+    {% if resultado %}<p class="alert {% if resultado.0 == 'success' %}alert-success{% elif resultado.0 == 'review' %}alert-warning{% else %}alert-danger{% endif %}" role="{% if resultado.0 == 'success' %}status{% else %}alert{% endif %}">{{ resultado.1 }}</p>{% endif %}
+
+    {% if puede_generar %}
+      <div class="card card-filtros mb-3">
+        <div class="card-body">
+          <form class="row g-3 align-items-end" method="post" action="{% url 'reporte_generar' %}" novalidate>
+            {% csrf_token %}
+            {% for campo in formulario %}
+              <div class="col-12 col-sm-6 col-md-auto campo-filtro">
+                <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                {{ campo|control }}
+                {{ campo.errors }}
+              </div>
+            {% endfor %}
+            <div class="col-12 col-md-auto acciones-filtros">
+              <button class="btn btn-primary" type="submit">Exportar</button>
+            </div>
+          </form>
+        </div>
       </div>
-    </form>
-    {% if formulario.errors %}
-      <p class="alert error">Corrige la selección de reporte, período o formato.</p>
-    {% elif seleccion %}
-      <h2>Selección de demostración</h2>
-      <p>{{ seleccion.documento }} · {{ seleccion.periodo }} · {{ seleccion.formato }}</p>
-      {% if seleccion.cantidad %}
-        <p class="alert success">La muestra tiene {{ seleccion.cantidad }} calificaciones asociadas a este tipo y período.</p>
-      {% else %}
-        <p class="alert review">No existen registros tributarios consolidados de demostración para la selección.</p>
+      {% if formulario.errors %}
+        <p class="alert alert-danger" role="alert">Corrige la selección de reporte, período, RUT o formato.</p>
+      {% elif not formulario.fields.periodo.choices %}
+        <p class="alert alert-warning" role="status">No existen registros tributarios consolidados para el período seleccionado</p>
       {% endif %}
-      <p><a href="{% url 'declaraciones' %}?periodo={{ seleccion.periodo }}">Ver declaraciones del período {{ seleccion.periodo }}</a></p>
+      <p class="alert alert-warning"><strong>Si el período no tiene datos</strong> la descarga se cancela y se avisa: “No existen registros tributarios consolidados para el período seleccionado”. Se genera un archivo por corredora; si resulta uno solo, se descarga de inmediato.</p>
     {% endif %}
-    <p class="muted">Exportación, consulta por RUT de inversionista y descarga de archivos del historial pendientes de integración. También queda pendiente confirmar los formatos habilitados para cada reporte.</p>
-    <h2>Descargas recientes</h2>
-    <div class="table-wrap" role="region" aria-label="Historial ficticio de descargas" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Reporte</th><th scope="col">Período</th><th scope="col">Generado por</th><th scope="col">Fecha</th><th scope="col">Formato</th></tr>
-        </thead>
-        <tbody>
-          {% for descarga in descargas %}
-            <tr>
-              <th scope="row">{{ descarga.documento }}</th>
-              <td>{{ descarga.periodo|stringformat:"d" }}</td>
-              <td>{{ descarga.generada_por }}</td>
-              <td>{{ descarga.fecha|date:"d-m-Y H:i" }}</td>
-              <td>{{ descarga.formato_texto }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+
+    <h2 class="seccion-titulo">Descargas recientes</h2>
+    {% if historial %}
+      <div class="card tabla-card">
+        <div class="table-responsive" role="region" aria-label="Descargas recientes" tabindex="0">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr><th scope="col">Reporte</th><th scope="col">Período</th><th scope="col">Corredora</th><th scope="col">Generado por</th><th scope="col">Fecha</th><th scope="col">Formato</th><th scope="col">Estado</th><th scope="col">Archivo</th></tr>
+            </thead>
+            <tbody>
+              {% for reporte in historial %}
+                <tr>
+                  <th scope="row">{{ reporte.get_tipo_display }}{% if reporte.rut_inversionista %} · {{ reporte.rut_inversionista|rut }}{% endif %}</th>
+                  <td>{{ reporte.periodo|stringformat:"d" }}</td>
+                  <td>{{ reporte.corredora }}</td>
+                  <td>{{ reporte.generado_por.nombre }}</td>
+                  <td class="text-nowrap">{{ reporte.fecha_generacion|date:"d-m-Y H:i" }}</td>
+                  <td>{{ reporte.etiqueta_formato }}</td>
+                  <td><span class="badge rounded-pill estado {% if reporte.estado_archivo == 'COMPLETADO' %}success{% elif reporte.estado_archivo == 'FALLIDO' %}error{% else %}review{% endif %}">{% if reporte.estado_archivo == 'COMPLETADO' %}Correcto{% elif reporte.estado_archivo == 'FALLIDO' %}Falló{% elif reporte.estado_archivo == 'PENDIENTE' %}Pendiente{% else %}{{ reporte.get_estado_archivo_display }}{% endif %}</span>{% if reporte.detalle_error %}<br><small>{{ reporte.detalle_error }}</small>{% endif %}</td>
+                  <td>{% if reporte.estado_archivo == 'COMPLETADO' %}<a class="link-accion" href="{% url 'reporte_descargar' reporte.pk %}" aria-label="Descargar {{ reporte.get_tipo_display }} {{ reporte.periodo|stringformat:'d' }} de {{ reporte.corredora }} en {{ reporte.etiqueta_formato }}">Descargar</a>{% else %}<span class="text-body-secondary">No disponible</span>{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      <p class="resumen-resultados">No hay reportes generados.</p>
+    {% endif %}
   </section>
 {% endblock %}

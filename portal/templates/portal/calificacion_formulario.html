@@ -1,0 +1,157 @@
+{% extends "portal/base.html" %}
+{% load planilla formularios estaticos %}
+{% block titulo %}{{ titulo }}{% endblock %}
+
+{% block contenido %}
+  {% planilla formulario as hoja %}
+  <header class="page-head">
+    <h1 id="titulo-formulario">{{ titulo }}</h1>
+    {% if hoja.factores_solo_lectura %}
+      <p class="sub">Completa los datos generales y los montos 1 a 29. Los factores los define el Analista y aquí se muestran como referencia.</p>
+    {% else %}
+      <p class="sub">Completa los datos generales y los montos 1 a 29. Los factores 8 a 37 van entre 0 y 1, con hasta 8 decimales; se acepta coma o punto decimal. El sistema bloquea el guardado si la suma de los factores 8 al 16 supera 1,00.</p>
+    {% endif %}
+  </header>
+
+  {% if version_de %}
+    <p class="alert alert-info" role="status">Versión de la corredora a partir del registro de la Bolsa {{ version_de.instrumento }} secuencia {{ version_de.secuencia }} ({{ version_de.ejercicio|stringformat:"d" }}, {{ version_de.corredora }}). El registro de la Bolsa no se modifica; al guardar se crea un registro nuevo con origen Corredor.</p>
+  {% endif %}
+  {% if errores_calculo %}
+    <div class="alert alert-danger" role="alert">
+      <p class="mb-0"><strong>No se calcularon los factores.</strong> No se guardó ningún cambio.</p>
+      <ul>{% for error in errores_calculo %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+  {% elif calculado %}
+    <p class="alert alert-warning" role="status">Factores calculados con la fórmula provisional (pendiente de confirmación de NUAM). Revísalos y edítalos si corresponde; aún no se han guardado.</p>
+    {% if advertencia_calculo %}<p class="alert alert-danger" role="alert">{{ advertencia_calculo }}</p>{% endif %}
+  {% endif %}
+  {% if formulario.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{{ formulario.non_field_errors }}</div>
+  {% elif formulario.errors %}
+    <p class="alert alert-danger" role="alert">Corrige los campos indicados. No se guardó ningún cambio.</p>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <section class="card mb-3" aria-labelledby="titulo-datos">
+      <div class="card-body">
+        <h2 id="titulo-datos" class="card-titulo">Datos de la calificación</h2>
+        <div class="row g-3">
+          {% if corredora_fija %}
+            <div class="col-12 col-md-6 col-xl-3"><span class="form-label d-block">Corredora</span><p class="solo-lectura">{{ corredora_fija }}</p></div>
+          {% endif %}
+          {% for campo in formulario.campos_generales %}
+            <div class="{% if campo.name == 'ejercicio' or campo.name == 'secuencia' %}col-6 col-md-3 col-xl-1{% elif campo.name == 'corredora' %}col-12 col-md-6 col-xl-3{% else %}col-6 col-md-3 col-xl-2{% endif %}">
+              <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
+              {{ campo|control }}
+              {{ campo.errors }}
+            </div>
+          {% endfor %}
+        </div>
+        <p class="text-body-secondary small mt-3 mb-0"><span aria-hidden="true">*</span> Campo obligatorio.</p>
+      </div>
+    </section>
+
+    <div class="row g-3 align-items-start" data-planilla>
+      <div class="col-12 col-xl-8">
+        <section class="card" id="montos" aria-labelledby="titulo-planilla">
+          <div class="card-body">
+            <div class="planilla-cabecera">
+              <div>
+                {% if hoja.factores_solo_lectura %}
+                  <h2 id="titulo-planilla" class="card-titulo mb-1">Montos y factores</h2>
+                  <p class="text-body-secondary mb-0" id="ayuda-planilla">Cada fila une el monto n con el factor n+7. Usa las flechas o Enter para moverte por la columna de montos; puedes pegar una columna de montos copiada desde Excel.</p>
+                {% else %}
+                  <h2 id="titulo-planilla" class="card-titulo mb-1">Montos y factores (editables antes de guardar)</h2>
+                  <p class="text-body-secondary mb-0" id="ayuda-planilla">Cada fila une el monto n con el factor n+7. Usa las flechas o Enter para moverte por la columna; puedes pegar una columna (o dos, monto y factor) copiada desde Excel.</p>
+                {% endif %}
+              </div>
+              <div class="d-flex flex-column gap-1">
+                {% if hoja.factores_solo_lectura %}<p class="planilla-leyenda leyenda-solo-lectura"><span class="muestra-solo-lectura" aria-hidden="true"></span> Factores: solo lectura (los define el Analista)</p>{% endif %}
+                <p class="planilla-leyenda"><span class="muestra-suma" aria-hidden="true"></span> Factores {{ hoja.suma_desde }} al {{ hoja.suma_hasta }}: entran en la suma (máximo 1,00)</p>
+              </div>
+            </div>
+
+            <div class="planilla-wrap" role="region" aria-labelledby="titulo-planilla" aria-describedby="ayuda-planilla" tabindex="0">
+              <table class="planilla">
+                <caption class="visually-hidden">Montos 1 a 29 y factores 8 a 37. Los factores {{ hoja.suma_desde }} al {{ hoja.suma_hasta }} entran en la suma.</caption>
+                <colgroup><col class="col-n"><col class="col-valor"><col class="col-n"><col class="col-valor"></colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col" class="celda-n">N°</th>
+                    <th scope="col" class="celda-num">Monto</th>
+                    <th scope="col" class="celda-n">Factor</th>
+                    <th scope="col" class="celda-num">Valor del factor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for fila in hoja.filas %}
+                    <tr{% if fila.en_suma %} class="fila-suma"{% endif %}>
+                      {% if fila.monto %}
+                        <th scope="row" class="celda-n">{{ fila.numero_monto }}</th>
+                        <td class="celda-entrada{% if fila.monto.deshabilitado %} celda-solo-lectura{% endif %}{% if fila.monto.errores %} celda-error{% endif %}">{{ fila.monto.widget }}</td>
+                      {% else %}
+                        <th scope="row" class="celda-n"><span class="visually-hidden">Sin monto</span></th>
+                        <td class="celda-entrada celda-vacia"><input class="planilla-input" type="text" disabled aria-label="Sin monto: el factor {{ fila.numero_factor }} no tiene monto asociado" data-columna="monto" data-fila="{{ forloop.counter0 }}"></td>
+                      {% endif %}
+                      <td class="celda-n celda-factor">{{ fila.numero_factor }}</td>
+                      <td class="celda-entrada celda-factor{% if fila.factor.deshabilitado %} celda-solo-lectura{% endif %}{% if fila.factor.errores %} celda-error{% endif %}">{{ fila.factor.widget }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" class="celda-n">Total montos</th>
+                    <td class="celda-num"><output data-total-montos>0</output></td>
+                    <th scope="row" class="celda-n">Suma {{ hoja.suma_desde }}–{{ hoja.suma_hasta }}</th>
+                    <td class="celda-num"><output data-suma-pie>0,0000</output></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {% if hoja.errores %}
+              <div class="alert alert-danger planilla-errores mt-3" role="alert">
+                <p class="mb-0">Revisa las celdas marcadas:</p>
+                <ul>
+                  {% for celda in hoja.errores %}
+                    {% for error in celda.errores %}<li id="error-{{ celda.nombre }}">{{ celda.etiqueta }}: {{ error }}</li>{% endfor %}
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+              {% if puede_calcular %}
+                <button class="btn btn-primary" type="submit" name="accion" value="calcular">Calcular factores</button>
+              {% endif %}
+              <button class="btn btn-outline-primary" type="button" data-limpiar-montos>Limpiar montos</button>
+              {% if puede_calcular %}<span class="text-body-secondary small">El factor n+7 se obtiene del monto n (fórmula provisional). Calcular no guarda.</span>{% endif %}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-12 col-xl-4 columna-suma">
+        <aside class="card suma-factores" data-suma-factores aria-labelledby="titulo-suma">
+          <div class="card-body">
+            <div class="suma-factores-titulo">
+              <h2 id="titulo-suma" class="card-titulo mb-0">Suma factores {{ hoja.suma_desde }} al {{ hoja.suma_hasta }}</h2>
+              <span class="suma-factores-valor" data-suma-valor>0,0000</span>
+            </div>
+            <div class="progress my-3" aria-hidden="true"><div class="progress-bar" data-suma-barra style="width: 0%"></div></div>
+            <p class="suma-factores-mensaje" id="mensaje-suma" data-suma-mensaje aria-live="polite">Ingresa los factores para ver la suma.</p>
+            <p class="text-body-secondary small mt-2">Ayuda visual: la validación definitiva se hace al guardar.</p>
+            <div class="d-grid gap-2">
+              <button class="btn btn-primary" type="submit" name="accion" value="guardar" data-guardar aria-describedby="mensaje-suma">Guardar calificación</button>
+              <a class="btn btn-outline-primary" href="{% url 'calificaciones' %}">Cancelar</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </form>
+{% endblock %}
+
+{% block estilos %}<link rel="stylesheet" href="{% estatico 'portal/planilla.css' %}">{% endblock %}
+{% block scripts %}<script src="{% estatico 'portal/planilla.js' %}" defer></script>{% endblock %}

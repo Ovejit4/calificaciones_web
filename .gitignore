@@ -14,6 +14,11 @@ __pycache__/
 # Django
 db.sqlite3
 db.sqlite3-journal
+# Salida de collectstatic (STATIC_ROOT)
+staticfiles/
 
 # Vercel
 .vercel/
+
+# Archivos de carga guardados localmente (DEBUG sin Supabase)
+almacenamiento_local/

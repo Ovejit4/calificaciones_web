@@ -1,0 +1,27 @@
+{% load estaticos %}
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Error{% endblock %} | NUAM</title>
+  {% include "portal/_tema_head.html" %}
+  <link rel="stylesheet" href="{% estatico 'portal/base.css' %}">
+</head>
+<body>
+  <div class="acceso-barra">{% include "portal/_boton_tema.html" %}</div>
+  <main class="acceso-page container">
+    <section class="card acceso-card" aria-labelledby="error-titulo">
+      <div class="card-body">
+        <header class="brand mb-4 px-0" aria-label="NUAM Calificaciones tributarias">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          <div class="brand-text">NUAM<small>Calificaciones tributarias</small></div>
+        </header>
+        <h1 id="error-titulo" class="acceso-titulo">{% block encabezado %}{% endblock %}</h1>
+        <p class="text-body-secondary">{% block detalle %}{% endblock %}</p>
+        <a class="btn btn-primary w-100" href="{% url 'inicio' %}">Volver al inicio</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

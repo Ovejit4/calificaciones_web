@@ -1,28 +1,52 @@
 {% extends "portal/base.html" %}
 {% block titulo %}Respaldos de la base de datos{% endblock %}
 {% block contenido %}
-  <section class="panel" aria-labelledby="titulo-respaldos">
+  <section aria-labelledby="titulo-respaldos">
     <header class="page-head">
-      <div><h1 id="titulo-respaldos">Respaldos de la base de datos</h1><p class="sub">Revisa ejemplos de tamaño, cifrado y estado en el historial.</p></div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <h1 id="titulo-respaldos">Respaldos de la base de datos</h1>
+      <p class="sub">Se genera una copia cifrada cada día a las 00:00. Si el almacenamiento falla, soporte recibe una alerta crítica. Puedes respaldar ahora, reintentar los fallidos y restaurar el último respaldo correcto.</p>
     </header>
+    {% if aviso %}<p class="alert alert-success" role="status">{{ aviso }}</p>{% endif %}
+    {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <form method="post" action="{% url 'respaldo_crear' %}">
+        {% csrf_token %}
+        <button class="btn btn-primary" type="submit">Respaldar ahora</button>
+      </form>
+      {% if ultimo %}<a class="btn btn-outline-primary" href="{% url 'respaldo_restaurar' %}">Restaurar último respaldo</a>{% endif %}
+      <span class="badge rounded-pill border text-body-secondary fw-normal fs-6 py-2 px-3">Próximo respaldo automático: {{ proximo|date:"d-m-Y" }} 00:00</span>
+    </div>
     {% include "portal/filtros_modulo.html" with ruta_filtros="respaldos" boton_filtros="Filtrar" %}
-    {% if registros %}
-      <div class="table-wrap" role="region" aria-label="Historial de respaldos de demostración" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Tamaño</th><th scope="col">Cifrado</th><th scope="col">Estado de ejemplo</th><th scope="col">Acción pendiente</th></tr></thead>
-          <tbody>{% for respaldo in registros %}
-            <tr>
-              <th scope="row">{{ respaldo.fecha|date:"d-m-Y H:i" }}</th><td>{{ respaldo.tamano }}</td><td>{{ respaldo.cifrado }}</td>
-              <td><span class="tag {% if respaldo.estado == 'Falló' %}error{% else %}success{% endif %}">{{ respaldo.estado }}</span></td>
-              <td>{% if respaldo.estado == 'Falló' %}Reintentar{% else %}Restaurar{% endif %}</td>
-            </tr>
-          {% endfor %}</tbody>
-        </table>
-      </div>
-    {% elif not formulario.errors %}
-      <p class="result-summary">No hay respaldos de demostración para estos filtros.</p>
+    {% if pagina is not None %}
+      <p class="resumen-resultados">{{ pagina.paginator.count }} {% if pagina.paginator.count == 1 %}respaldo{% else %}respaldos{% endif %}</p>
+      {% if pagina.object_list %}
+        <div class="card tabla-card">
+          <div class="table-responsive" role="region" aria-label="Historial de respaldos" tabindex="0">
+            <table class="table table-hover align-middle">
+              <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Tipo</th><th scope="col" class="num">Tamaño</th><th scope="col">Cifrado</th><th scope="col">Estado</th><th scope="col">Error</th><th scope="col">Acción</th></tr></thead>
+              <tbody>{% for respaldo in pagina %}
+                <tr{% if respaldo.estado == 'FALLIDO' %} class="fila-error"{% endif %}>
+                  <th scope="row" class="text-nowrap">{{ respaldo.fecha|date:"d-m-Y H:i" }}</th>
+                  <td>{{ respaldo.get_tipo_display }}{% if respaldo.solicitado_por %} · {{ respaldo.solicitado_por.nombre }}{% endif %}</td>
+                  <td class="num">{{ respaldo.tamano_texto }}</td>
+                  <td>{{ respaldo.cifrado|default:"—" }}</td>
+                  <td><span class="badge rounded-pill estado {% if respaldo.estado == 'FALLIDO' %}error{% elif respaldo.estado == 'EN_CURSO' %}review{% else %}success{% endif %}">{% if respaldo.etiqueta_estado %}{{ respaldo.etiqueta_estado }}{% elif respaldo.estado == 'COMPLETADO' %}Correcto{% elif respaldo.estado == 'FALLIDO' %}Falló{% else %}{{ respaldo.get_estado_display }}{% endif %}</span></td>
+                  <td>{{ respaldo.detalle_error|default:"—" }}</td>
+                  <td>{% if respaldo.estado == 'FALLIDO' %}
+                    <form method="post" action="{% url 'respaldo_reintentar' respaldo.pk %}">
+                      {% csrf_token %}
+                      <button class="btn btn-accion" type="submit">Reintentar</button>
+                    </form>
+                  {% else %}—{% endif %}</td>
+                </tr>
+              {% endfor %}</tbody>
+            </table>
+          </div>
+        </div>
+        {% if pagina.has_other_pages %}{% include "portal/_paginacion.html" %}{% endif %}
+      {% else %}
+        <p class="resumen-resultados">No hay respaldos para estos filtros.</p>
+      {% endif %}
     {% endif %}
-    <p class="muted">Respaldar ahora, restaurar, reintentar y consultar la programación real requieren integración.</p>
   </section>
 {% endblock %}

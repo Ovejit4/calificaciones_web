@@ -1,38 +1,67 @@
 {% extends "portal/base.html" %}
+{% load formularios %}
 {% block titulo %}Resumen operativo{% endblock %}
 
 {% block contenido %}
-  <section class="panel" aria-labelledby="titulo-inicio">
+  {% with rol=request.usuario.rol %}
+  <section aria-labelledby="titulo-inicio">
     <header class="page-head">
-      <div>
-        <h1 id="titulo-inicio">Resumen operativo</h1>
-        <p class="sub">Consulta el estado de las calificaciones o revisa un archivo de carga.</p>
-      </div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <h1 id="titulo-inicio">Resumen operativo</h1>
+      <p class="sub">{% if rol == "ADMIN" %}Como administrador puedes ejecutar todas las acciones del sistema.{% elif rol == "ANALISTA" %}Como analista puedes mantener calificaciones, calcular factores, importar archivos y generar reportes.{% elif rol == "CORREDOR" %}Como corredor puedes consultar y mantener las calificaciones de tu corredora.{% elif rol == "AUDITOR" %}Como auditor puedes consultar calificaciones, reportes y la bitácora en modo de solo lectura.{% endif %} Elige una tarea o revisa lo que requiere atención hoy.</p>
     </header>
 
-    <div class="metric-grid" aria-label="Calificaciones por estado">
-      <div class="metric">
-        <a href="{% url 'calificaciones' %}"><strong>{{ total }}</strong><span>Calificaciones</span></a>
-      </div>
-      {% for clave, texto, cantidad in indicadores %}
-        <div class="metric">
-          <a href="{% url 'calificaciones' %}?estado={{ clave }}"><strong>{{ cantidad }}</strong><span>{{ texto }}</span></a>
-        </div>
-      {% endfor %}
+    <div class="card metricas mb-4">
+      <ul class="row g-0 list-unstyled mb-0" aria-label="Métricas del resumen">
+        {% if metricas_resumen %}
+          {% for metrica in metricas_resumen %}
+            <li class="col-12 col-md metrica">
+              {% if metrica.url %}<a href="{{ metrica.url }}">{% else %}<div>{% endif %}
+                <strong>{{ metrica.valor }}</strong>
+                <span>{{ metrica.titulo }}{% if metrica.detalle %} · {{ metrica.detalle }}{% endif %}</span>
+              {% if metrica.url %}</a>{% else %}</div>{% endif %}
+            </li>
+          {% endfor %}
+        {% else %}
+          <li class="col-12 col-md metrica"><a href="{% url 'calificaciones' %}"><strong>{{ total|miles }}</strong><span>Calificaciones registradas</span></a></li>
+          {% for clave, texto, cantidad in indicadores %}
+            <li class="col-12 col-md metrica"><a href="{% url 'calificaciones' %}?estado={{ clave }}"><strong>{{ cantidad|miles }}</strong><span>{{ texto }}</span></a></li>
+          {% endfor %}
+        {% endif %}
+      </ul>
     </div>
 
-    <h2>Acciones</h2>
-    <div class="action-grid">
-      <a class="action-card" href="{% url 'calificaciones' %}"><strong>Consultar calificaciones</strong><span>Busca por ejercicio, mercado, origen, corredora o estado.</span></a>
-      <a class="action-card" href="{% url 'carga' %}"><strong>Prevalidar un CSV</strong><span>Revisa las columnas y los datos antes de importar.</span></a>
-      <a class="action-card" href="{% url 'declaraciones' %}"><strong>Consultar declaraciones</strong><span>Revisa los estados por período.</span></a>
-      <a class="action-card" href="{% url 'reportes' %}"><strong>Revisar reportes y certificados</strong><span>Selecciona un tipo, un período y un formato.</span></a>
-    </div>
+    <h2 class="seccion-titulo">Acciones</h2>
+    <ul class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-3 list-unstyled mb-0">
+      {% if acciones_resumen %}
+        {% for accion in acciones_resumen %}
+          <li class="col"><a class="accion-card" href="{{ accion.url }}"><strong>{{ accion.titulo }}</strong><span>{{ accion.descripcion }}</span></a></li>
+        {% endfor %}
+      {% else %}
+        {% if 'calificacion_editar' in paginas_permitidas %}
+          <li class="col"><a class="accion-card" href="{% url 'calificaciones' %}"><strong>Buscar y editar calificaciones</strong><span>Crear, leer, modificar y eliminar</span></a></li>
+        {% else %}
+          <li class="col"><a class="accion-card" href="{% url 'calificaciones' %}"><strong>Consultar calificaciones</strong><span>Solo lectura, con filtros por estado</span></a></li>
+        {% endif %}
+        {% if 'calculo' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'calculo' %}"><strong>Ingresar montos y calcular</strong><span>29 campos, factores 8 al 16 ≤ 1</span></a></li>{% endif %}
+        {% if 'carga' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'carga' %}"><strong>Importar archivo CSV</strong><span>Previsualiza antes de confirmar</span></a></li>{% endif %}
+        {% if 'reportes' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'reportes' %}"><strong>Exportar reportes</strong><span>DJ 1949, DJ 1922, Certificado 70</span></a></li>{% endif %}
+        {% if 'usuarios' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'usuarios' %}"><strong>Asignar roles y permisos</strong><span>Analista, Corredor, Auditor</span></a></li>{% endif %}
+        {% if 'corredoras' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'corredoras' %}"><strong>Revisar aislamiento por corredor</strong><span>Los datos del corredor prevalecen</span></a></li>{% endif %}
+        {% if 'bitacora' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'bitacora' %}"><strong>Consultar la bitácora</strong><span>Quién, cuándo y qué cambió</span></a></li>{% endif %}
+        {% if 'respaldos' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'respaldos' %}"><strong>Restaurar un respaldo</strong><span>Copias diarias a medianoche</span></a></li>{% endif %}
+        {% if 'declaraciones' in paginas_permitidas and not 'calculo' in paginas_permitidas %}<li class="col"><a class="accion-card" href="{% url 'declaraciones' %}"><strong>Estado de declaraciones</strong><span>Pendiente, en revisión o declarada</span></a></li>{% endif %}
+      {% endif %}
+    </ul>
 
-    {% if en_revision %}
-      <h2>Requiere atención</h2>
-      <p class="alert review">{{ en_revision }} calificaciones de demostración en revisión. <a href="{% url 'calificaciones' %}?estado=en-revision">Consultar calificaciones en revisión</a>.</p>
+    {% if en_revision or aviso_respaldo %}
+      <h2 class="seccion-titulo">Requiere atención</h2>
+      {% if en_revision %}
+        <p class="alert alert-warning"><strong>{% if en_revision == 1 %}1 calificación en revisión.{% else %}{{ en_revision|miles }} calificaciones en revisión.{% endif %}</strong> Superan en más del 50 % el valor del año anterior. <a class="alert-link" href="{% url 'calificaciones' %}?estado=EN_REVISION">Revisarlas</a></p>
+      {% endif %}
+      {% if aviso_respaldo %}
+        <p class="alert {% if aviso_respaldo.nivel == 'aviso' or aviso_respaldo.nivel == 'warning' %}alert-warning{% else %}alert-danger{% endif %}" role="alert"><strong>{{ aviso_respaldo.titulo }}</strong> {{ aviso_respaldo.mensaje }}{% if aviso_respaldo.url %} <a class="alert-link" href="{{ aviso_respaldo.url }}">Ver respaldos</a>{% endif %}</p>
+      {% endif %}
     {% endif %}
   </section>
+  {% endwith %}
 {% endblock %}

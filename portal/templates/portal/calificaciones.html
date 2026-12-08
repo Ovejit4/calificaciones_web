@@ -1,60 +1,82 @@
 {% extends "portal/base.html" %}
+{% load presentacion %}
 {% block titulo %}Consulta de calificaciones{% endblock %}
 
 {% block contenido %}
-  <section class="panel" aria-labelledby="titulo-consulta">
+  <section aria-labelledby="titulo-consulta">
     <header class="page-head">
-      <div>
-        <h1 id="titulo-consulta">Calificaciones tributarias</h1>
-        <p class="sub">Busca y consulta los factores disponibles en la muestra.</p>
-      </div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <h1 id="titulo-consulta">Calificaciones tributarias</h1>
+      <p class="sub">{% if request.usuario.rol == "CORREDOR" %}Calificaciones de tu corredora.{% else %}Vista global de todas las corredoras.{% endif %} Filtra por ejercicio, mercado, instrumento, origen, corredora y estado.</p>
     </header>
 
-    <form class="filter-grid" method="get" action="{% url 'calificaciones' %}">
-      {% for campo in formulario %}
-        <div class="filter-label">
-          {{ campo.label_tag }}
-          {{ campo }}
-          {{ campo.errors }}
-        </div>
-      {% endfor %}
-      <div class="actions">
-        <button class="button" type="submit">Buscar</button>
-        <a class="button secondary" href="{% url 'calificaciones' %}">Limpiar filtros</a>
-      </div>
-    </form>
+    {% if aviso %}<p class="alert alert-success" role="status">{{ aviso }}</p>{% endif %}
+
+    {% if puede_escribir %}
+      {% include "portal/filtros_modulo.html" with ruta_filtros="calificaciones" aviso_propio=True ruta_nuevo="calificacion_nueva" texto_nuevo="Nueva calificación" %}
+    {% else %}
+      {% include "portal/filtros_modulo.html" with ruta_filtros="calificaciones" aviso_propio=True %}
+    {% endif %}
 
     {% if formulario.errors %}
-      <p class="alert error">Corrige los filtros indicados para realizar la consulta.</p>
+      <p class="alert alert-danger" role="alert">Corrige los filtros indicados para realizar la consulta.</p>
     {% elif registros %}
-      <p class="result-summary">{{ registros|length }} {% if registros|length == 1 %}resultado{% else %}resultados{% endif %}</p>
-      <div class="table-wrap" role="region" aria-label="Calificaciones de demostración" tabindex="0">
-        <table>
-          <thead>
-            <tr><th scope="col">Ejercicio</th><th scope="col">Instrumento</th><th scope="col">Secuencia</th><th scope="col">Mercado</th><th scope="col">Origen</th><th scope="col">Corredora</th><th scope="col">Fuente</th><th scope="col">Factor 8</th><th scope="col">Factor 9</th><th scope="col">Estado</th></tr>
-          </thead>
-          <tbody>
-            {% for registro in registros %}
-              <tr>
-                <td>{{ registro.ejercicio|stringformat:"d" }}</td>
-                <th scope="row">{{ registro.instrumento }}</th>
-                <td>{{ registro.secuencia }}</td>
-                <td>{{ registro.mercado }}</td>
-                <td>{{ registro.origen }}</td>
-                <td>{{ registro.corredora }}</td>
-                <td>{{ registro.fuente }}</td>
-                <td>{{ registro.factor_8|floatformat:"8" }}</td>
-                <td>{{ registro.factor_9|floatformat:"8" }}</td>
-                <td><span class="tag {{ registro.estado_clase }}">{{ registro.estado_texto }}</span></td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <p class="resumen-resultados">{{ total }} {% if total == 1 %}resultado{% else %}resultados{% endif %}</p>
+      <div class="card tabla-card">
+        <div class="table-responsive" role="region" aria-label="Calificaciones tributarias" tabindex="0">
+          <table class="table table-hover align-middle tabla-calificaciones">
+            <thead>
+              <tr><th scope="col">Ejercicio</th><th scope="col">Instrumento</th><th scope="col">Secuencia</th><th scope="col">Mercado</th><th scope="col">Origen</th><th scope="col">Corredora</th><th scope="col" class="num">Factor 8</th><th scope="col" class="num">Factor 9</th><th scope="col" class="num">Σ 8–16</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr>
+            </thead>
+            <tbody>
+              {% for registro in registros %}
+                <tr>
+                  <td>{{ registro.ejercicio|stringformat:"d" }}</td>
+                  <th scope="row">{{ registro.instrumento }}</th>
+                  <td>{{ registro.secuencia }}</td>
+                  <td>{{ registro.mercado }}</td>
+                  <td>{{ registro.get_origen_display }}{% if registro.fuente %}<br><small>{{ registro.fuente }}</small>{% endif %}</td>
+                  <td>{{ registro.corredora }}</td>
+                  <td class="num">{% if registro.factor_8 is not None %}{{ registro.factor_8|factor_cl }}{% else %}—{% endif %}</td>
+                  <td class="num">{% if registro.factor_9 is not None %}{{ registro.factor_9|factor_cl }}{% else %}—{% endif %}</td>
+                  <td class="num">{% if registro.suma_8_16 is not None and registro.suma_8_16 != "" %}{{ registro.suma_8_16|factor_cl }}{% else %}—{% endif %}</td>
+                  <td><span class="badge rounded-pill estado {{ registro.estado_clase }}">{{ registro.estado_texto }}</span></td>
+                  <td>
+                    <div class="acciones-tabla">
+                      {% if puede_escribir %}
+                        {% if registro.es_bolsa %}
+                          <a class="link-accion" href="{% url 'calificacion_version' registro.pk %}" aria-label="Crear versión de la corredora de {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Crear versión</a>
+                        {% else %}
+                          <a class="link-accion" href="{% url 'calificacion_editar' registro.pk %}" aria-label="Editar {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Editar</a>
+                          <a class="link-accion" href="{% url 'calificacion_eliminar' registro.pk %}" aria-label="Eliminar {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Eliminar</a>
+                        {% endif %}
+                      {% endif %}
+                      {% if registro.factores_detalle %}
+                        <button class="btn btn-accion boton-factores" type="button" data-bs-toggle="collapse" data-bs-target="#factores-{{ registro.pk }}" aria-expanded="false" aria-controls="factores-{{ registro.pk }}">Ver factores 8–37<span class="visually-hidden"> de {{ registro.instrumento }} secuencia {{ registro.secuencia }}</span></button>
+                      {% elif not puede_escribir %}—{% endif %}
+                    </div>
+                  </td>
+                </tr>
+                {% if registro.factores_detalle %}
+                  <tr class="collapse fila-factores" id="factores-{{ registro.pk }}">
+                    <td colspan="11">
+                      <p class="visually-hidden">Factores 8 a 37 de {{ registro.instrumento }} secuencia {{ registro.secuencia }}</p>
+                      <dl class="grilla-factores">
+                        {% for numero, valor in registro.factores_detalle %}
+                          <div{% if numero >= 8 and numero <= 16 %} class="en-suma"{% endif %}><dt>Factor {{ numero }}</dt><dd>{% if valor is not None and valor != "" %}{{ valor|factor_cl }}{% else %}—{% endif %}</dd></div>
+                        {% endfor %}
+                      </dl>
+                    </td>
+                  </tr>
+                {% endif %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </div>
+      {% if pagina.has_other_pages %}<div class="mt-3">{% include "portal/_paginacion.html" %}</div>{% endif %}
     {% else %}
-      <p class="result-summary">No hay calificaciones de demostración para estos filtros.</p>
+      <p class="resumen-resultados">No hay calificaciones para estos filtros.</p>
     {% endif %}
-    <p class="muted">Edición y eliminación pendientes.</p>
+    <p class="text-body-secondary small mt-3 mb-0">Si una corredora y la Bolsa tienen el mismo registro, se muestra y usa el dato de la corredora. Los registros de la Bolsa no se editan: se crea una versión de la corredora. Cada cambio queda en la bitácora.</p>
   </section>
 {% endblock %}

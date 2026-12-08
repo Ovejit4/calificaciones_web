@@ -7,6 +7,10 @@ from io import StringIO
 from pathlib import PurePath
 from urllib.parse import quote
 
+from django.core.exceptions import ValidationError
+
+from calificaciones.validadores import MERCADO_MAX_CARACTERES, normalizar_rut
+
 
 CAMPOS_REFERENCIA = (
     "Ejercicio",
@@ -17,6 +21,7 @@ CAMPOS_REFERENCIA = (
     "Número de dividendo",
     "Tipo sociedad",
     "Valor histórico",
+    "RUT inversionista",
     *(f"Factor {numero}" for numero in range(8, 38)),
 )
 LIMITE_BYTES = 1024 * 1024
@@ -43,6 +48,22 @@ class Columna:
     etiqueta: str
     campo: str = ""
     error: str = ""
+
+
+def mensaje_formato(linea, columna, campo, detalle=""):
+    """Texto del proyecto 1 para un dato con error en una celda del CSV:
+    "Formato de dato inválido en la fila X, columna Y", más el campo y el
+    detalle, p. ej. "... columna 9 (Factor 8): se espera un número decimal"."""
+    texto = f"Formato de dato inválido en la fila {linea}, columna {columna}"
+    if campo:
+        texto += f" ({campo})"
+    detalle = detalle.strip().rstrip(".")
+    if detalle:
+        # Minúscula inicial, salvo siglas como "RUT".
+        if not detalle[1:2].isupper():
+            detalle = detalle[:1].lower() + detalle[1:]
+        texto += ": " + detalle
+    return texto
 
 
 @dataclass
@@ -85,10 +106,8 @@ class Prevalidacion:
             if columna.error:
                 lineas.append(f"Encabezado, columna {numero}: {columna.error}")
         for error in self.errores_filas:
-            ubicacion = f"Línea {error.linea}"
-            if error.columna is not None:
-                ubicacion += f", columna {error.columna} ({error.campo})"
-            lineas.append(f"{ubicacion}: {error.mensaje}")
+            # Los errores de celda ya traen la fila y la columna en el mensaje.
+            lineas.append(error.mensaje if error.columna is not None else f"Línea {error.linea}: {error.mensaje}")
         omitidos = self.cantidad_errores_filas - len(self.errores_filas)
         if omitidos:
             lineas.append(f"Errores adicionales sin detalle: {omitidos}.")
@@ -119,14 +138,19 @@ def error_de_campo(campo, valor):
         return ""
     if campo == "Ejercicio" and not re.fullmatch(r"[0-9]{4}", valor):
         return "Se esperan cuatro dígitos."
-    if campo == "Mercado" and len(valor) > 3:
-        return "Se permiten hasta tres caracteres."
+    if campo == "Mercado" and len(valor) > MERCADO_MAX_CARACTERES:
+        return f"Se permiten hasta {MERCADO_MAX_CARACTERES} caracteres."
     if campo == "Instrumento" and len(valor) > 50:
         return "Se permiten hasta 50 caracteres."
     if campo == "Tipo sociedad" and valor not in {"A", "C"}:
         return "Se espera A o C."
     if campo in {"Secuencia", "Número de dividendo"} and not ENTERO_CORTO.fullmatch(valor):
         return "Se esperan hasta diez dígitos."
+    if campo == "RUT inversionista":
+        try:
+            normalizar_rut(valor)
+        except ValidationError:
+            return "RUT inválido."
     if campo == "Valor histórico" or campo.startswith("Factor "):
         numero = DECIMAL.fullmatch(valor)
         if not numero:
@@ -165,7 +189,9 @@ def revisar_filas(lector, resultado):
             for numero, (columna, valor) in enumerate(zip(resultado.columnas, valores), start=1):
                 mensaje = error_de_campo(columna.campo, valor)
                 if mensaje:
-                    errores.append(ErrorFila(linea, numero, columna.campo, mensaje))
+                    errores.append(
+                        ErrorFila(linea, numero, columna.campo, mensaje_formato(linea, numero, columna.campo, mensaje))
+                    )
         resultado.filas_revisadas += 1
         if errores:
             resultado.filas_con_errores += 1

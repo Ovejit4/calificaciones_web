@@ -1,39 +1,81 @@
-{% load static %}
+{% load estaticos formularios %}
 <!doctype html>
-<html lang="es">
+<html lang="es" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Calificaciones tributarias{% endblock %} · NUAM</title>
-  <link rel="stylesheet" href="{% static 'cargas/carga.css' %}">
-  <link rel="stylesheet" href="{% static 'portal/base.css' %}">
+  {% include "portal/_tema_head.html" %}
+  <link rel="stylesheet" href="{% estatico 'portal/base.css' %}">
+  {% block estilos %}{% endblock %}
 </head>
 <body>
+  <a class="visually-hidden-focusable salto-contenido" href="#contenido">Saltar al contenido</a>
   <div class="app">
-    <aside class="sidebar">
-      <div class="brand"><span aria-hidden="true">N</span><div>NUAM<small>Calificaciones tributarias</small></div></div>
-      <nav class="side-links" aria-label="Principal">
-        {% with ruta=request.resolver_match.url_name %}
-          <a class="nav-item{% if ruta == 'inicio' %} nav-active{% endif %}"{% if ruta == 'inicio' %} aria-current="page"{% endif %} href="{% url 'inicio' %}">Inicio</a>
-          <a class="nav-item{% if ruta == 'acceso' %} nav-active{% endif %}"{% if ruta == 'acceso' %} aria-current="page"{% endif %} href="{% url 'acceso' %}">Acceso</a>
-          <a class="nav-item{% if ruta == 'calificaciones' %} nav-active{% endif %}"{% if ruta == 'calificaciones' %} aria-current="page"{% endif %} href="{% url 'calificaciones' %}">Calificaciones</a>
-          <a class="nav-item{% if ruta == 'carga' %} nav-active{% endif %}"{% if ruta == 'carga' %} aria-current="page"{% endif %} href="{% url 'carga' %}">Carga masiva CSV</a>
-          <a class="nav-item{% if ruta == 'declaraciones' %} nav-active{% endif %}"{% if ruta == 'declaraciones' %} aria-current="page"{% endif %} href="{% url 'declaraciones' %}">Estado de declaraciones</a>
-          <a class="nav-item{% if ruta == 'reportes' %} nav-active{% endif %}"{% if ruta == 'reportes' %} aria-current="page"{% endif %} href="{% url 'reportes' %}">Reportes</a>
-          <a class="nav-item{% if ruta == 'calculo' %} nav-active{% endif %}"{% if ruta == 'calculo' %} aria-current="page"{% endif %} href="{% url 'calculo' %}">Ingreso y cálculo</a>
-          <a class="nav-item{% if ruta == 'alertas' %} nav-active{% endif %}"{% if ruta == 'alertas' %} aria-current="page"{% endif %} href="{% url 'alertas' %}">Alertas</a>
-          <p class="nav-heading">Administración</p>
-          <a class="nav-item{% if ruta == 'usuarios' %} nav-active{% endif %}"{% if ruta == 'usuarios' %} aria-current="page"{% endif %} href="{% url 'usuarios' %}">Usuarios y roles</a>
-          <a class="nav-item{% if ruta == 'corredoras' %} nav-active{% endif %}"{% if ruta == 'corredoras' %} aria-current="page"{% endif %} href="{% url 'corredoras' %}">Corredoras</a>
-          <a class="nav-item{% if ruta == 'bitacora' %} nav-active{% endif %}"{% if ruta == 'bitacora' %} aria-current="page"{% endif %} href="{% url 'bitacora' %}">Bitácora</a>
-          <a class="nav-item{% if ruta == 'respaldos' %} nav-active{% endif %}"{% if ruta == 'respaldos' %} aria-current="page"{% endif %} href="{% url 'respaldos' %}">Respaldos</a>
-        {% endwith %}
-      </nav>
-    </aside>
-    <main class="main" id="contenido">
-      <header class="top">Mantenedor de Calificaciones Tributarias</header>
-      {% block contenido %}{% endblock %}
-    </main>
+    <div class="sidebar-col">
+      <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="menu-lateral" aria-label="Menú principal">
+        <div class="offcanvas-header justify-content-end pb-0">
+          <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#menu-lateral" aria-label="Cerrar menú"></button>
+        </div>
+        <div class="offcanvas-body">
+          <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><div class="brand-text">NUAM<small>Calificaciones tributarias</small></div></div>
+          <nav class="side-links" aria-label="Principal">
+            {% with ruta=request.resolver_match.url_name %}
+              {% if 'inicio' in paginas_permitidas %}<a class="nav-item{% if ruta == 'inicio' %} nav-active{% endif %}"{% if ruta == 'inicio' %} aria-current="page"{% endif %} href="{% url 'inicio' %}">Resumen</a>{% endif %}
+              {% if 'calificaciones' in paginas_permitidas %}<a class="nav-item{% if ruta == 'calificaciones' %} nav-active{% endif %}"{% if ruta == 'calificaciones' %} aria-current="page"{% endif %} href="{% url 'calificaciones' %}"><span>Calificaciones</span>{% with total=contador_calificaciones %}{% if total is not None %}<span class="badge rounded-pill contador"><span class="visually-hidden">Total: </span>{{ total|miles }}</span>{% endif %}{% endwith %}</a>{% endif %}
+              {% if 'calculo' in paginas_permitidas %}<a class="nav-item{% if ruta == 'calculo' %} nav-active{% endif %}"{% if ruta == 'calculo' %} aria-current="page"{% endif %} href="{% url 'calculo' %}">Ingreso y cálculo</a>{% endif %}
+              {% if 'carga' in paginas_permitidas %}<a class="nav-item{% if ruta == 'carga' %} nav-active{% endif %}"{% if ruta == 'carga' %} aria-current="page"{% endif %} href="{% url 'carga' %}">Carga masiva CSV</a>{% endif %}
+              {% if 'declaraciones' in paginas_permitidas %}<a class="nav-item{% if ruta == 'declaraciones' %} nav-active{% endif %}"{% if ruta == 'declaraciones' %} aria-current="page"{% endif %} href="{% url 'declaraciones' %}">Estado de declaraciones</a>{% endif %}
+              {% if 'alertas' in paginas_permitidas %}<a class="nav-item{% if ruta == 'alertas' %} nav-active{% endif %}"{% if ruta == 'alertas' %} aria-current="page"{% endif %} href="{% url 'alertas' %}"><span>Alertas</span>{% with abiertas=contador_alertas %}{% if abiertas %}<span class="badge rounded-pill contador">{{ abiertas|miles }}<span class="visually-hidden"> abiertas</span></span>{% endif %}{% endwith %}</a>{% endif %}
+              {% if 'reportes' in paginas_permitidas %}<a class="nav-item{% if ruta == 'reportes' %} nav-active{% endif %}"{% if ruta == 'reportes' %} aria-current="page"{% endif %} href="{% url 'reportes' %}">Reportes</a>{% endif %}
+              {% if 'usuarios' in paginas_permitidas or 'corredoras' in paginas_permitidas or 'bitacora' in paginas_permitidas or 'respaldos' in paginas_permitidas %}<p class="nav-heading">Administración</p>{% endif %}
+              {% if 'usuarios' in paginas_permitidas %}<a class="nav-item{% if ruta == 'usuarios' %} nav-active{% endif %}"{% if ruta == 'usuarios' %} aria-current="page"{% endif %} href="{% url 'usuarios' %}">Usuarios y roles</a>{% endif %}
+              {% if 'corredoras' in paginas_permitidas %}<a class="nav-item{% if ruta == 'corredoras' %} nav-active{% endif %}"{% if ruta == 'corredoras' %} aria-current="page"{% endif %} href="{% url 'corredoras' %}">Corredoras</a>{% endif %}
+              {% if 'bitacora' in paginas_permitidas %}<a class="nav-item{% if ruta == 'bitacora' %} nav-active{% endif %}"{% if ruta == 'bitacora' %} aria-current="page"{% endif %} href="{% url 'bitacora' %}">Bitácora</a>{% endif %}
+              {% if 'respaldos' in paginas_permitidas %}<a class="nav-item{% if ruta == 'respaldos' %} nav-active{% endif %}"{% if ruta == 'respaldos' %} aria-current="page"{% endif %} href="{% url 'respaldos' %}">Respaldos</a>{% endif %}
+            {% endwith %}
+          </nav>
+          {% if sesion_rol %}
+            <div class="side-session">
+              <p class="nombre">{{ sesion_nombre }}</p>
+              <p class="detalle">{{ sesion_detalle }}</p>
+              <p class="detalle">RUT {{ sesion_rut|rut }}</p>
+              <form method="post" action="{% url 'salir' %}">
+                {% csrf_token %}
+                <button class="side-logout" type="submit">Cerrar sesión</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      </aside>
+    </div>
+    <div class="principal">
+      <header class="top">
+        <div class="top-inicio">
+          <button class="btn boton-menu d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu-lateral" aria-controls="menu-lateral" aria-label="Abrir menú">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <p class="migas">Mantenedor de Calificaciones Tributarias · DJ 1949 / DJ 1922 · Certificado 70</p>
+        </div>
+        <div class="top-estado">
+          {% if request.usuario %}
+            {% if request.usuario.rol == "CORREDOR" %}
+              <span class="pildora">Corredora: {{ request.usuario.corredora|default:"sin asignar" }}</span>
+            {% else %}
+              <span class="pildora">Vista global: todos los corredores</span>
+            {% endif %}
+            <span class="pildora pildora-exito">Sesión activa · caduca a los 15 min sin uso</span>
+          {% endif %}
+          {% include "portal/_boton_tema.html" %}
+        </div>
+      </header>
+      <main id="contenido" tabindex="-1">
+        {% block contenido %}{% endblock %}
+      </main>
+    </div>
   </div>
+  <script src="{% estatico 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+  {% if request.usuario %}<script src="{% estatico 'portal/sesion.js' %}" data-expira="{{ request.session.get_expiry_age }}"></script>{% endif %}
+  {% block scripts %}{% endblock %}
 </body>
 </html>

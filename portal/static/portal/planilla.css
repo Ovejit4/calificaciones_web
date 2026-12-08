@@ -1,0 +1,270 @@
+/* Formulario de calificación: planilla de montos y factores tipo hoja de
+   cálculo y tarjeta lateral de suma (Bootstrap + portal/tema.css). */
+
+/* ---- Cabecera de la planilla ---- */
+.planilla-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.planilla-cabecera > div {
+  max-width: 70ch;
+}
+
+.planilla-leyenda {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--color-texto-secundario);
+  font-size: 0.875rem;
+}
+
+.muestra-suma {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1rem;
+  border: 1px solid var(--color-borde);
+  border-left: 4px solid var(--color-acento);
+  background: var(--color-suma-fondo);
+}
+
+/* ---- Tabla tipo hoja de cálculo ---- */
+.planilla-wrap {
+  max-height: min(70vh, 42rem);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: var(--color-panel);
+}
+
+.planilla {
+  width: 100%;
+  min-width: 30rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.planilla .col-n {
+  width: 6.5rem;
+}
+
+/* Celdas de al menos 48 px (informe 4.10), con aspecto de cuadrícula. */
+.planilla th,
+.planilla td {
+  height: 3rem;
+  padding: 0;
+  border-right: 1px solid var(--color-borde);
+  border-bottom: 1px solid var(--color-borde);
+  color: var(--color-texto);
+  vertical-align: middle;
+}
+
+.planilla tr > :last-child {
+  border-right: 0;
+}
+
+.planilla thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 0.75rem;
+  background: var(--color-panel-suave);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--color-borde);
+}
+
+.planilla .celda-n {
+  padding: 0 0.75rem;
+  background: var(--color-panel-suave);
+  color: var(--color-texto-secundario);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.planilla thead .celda-num,
+.planilla tfoot .celda-num {
+  padding: 0 0.75rem;
+  text-align: right;
+}
+
+/* Factores que entran en la suma: franja lavanda tenue. */
+.planilla .fila-suma .celda-factor {
+  background: var(--color-suma-fondo);
+}
+
+.planilla .fila-suma td.celda-n.celda-factor {
+  box-shadow: inset 4px 0 0 var(--color-acento);
+  color: var(--color-activo-texto);
+}
+
+/* Celda editable: el input ocupa toda la celda, sin borde propio. */
+.planilla .celda-entrada {
+  position: relative;
+  background: var(--color-panel);
+}
+
+.planilla-input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-texto);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.planilla-input:focus,
+.planilla-input:focus-visible {
+  outline: none;
+}
+
+/* Celda activa como en Excel: contorno violeta índigo. */
+.planilla .celda-entrada:focus-within {
+  z-index: 1;
+  outline: 3px solid var(--color-foco);
+  outline-offset: -3px;
+}
+
+/* Celdas de solo lectura (factores del Corredor) y fila sin monto: gris
+   nube (--color-fondo) y texto secundario, distintas de las editables
+   (blanco / panel) en ambos temas. */
+.planilla .celda-solo-lectura,
+.planilla .fila-suma .celda-solo-lectura,
+.planilla .celda-solo-lectura .planilla-input,
+.planilla .celda-vacia,
+.planilla .celda-vacia .planilla-input {
+  background: var(--color-fondo);
+  cursor: not-allowed;
+}
+
+.planilla .celda-error,
+.planilla .fila-suma .celda-error {
+  background: var(--color-error-fondo);
+}
+
+.planilla .celda-error .planilla-input {
+  color: var(--color-error-texto);
+  font-weight: 600;
+}
+
+.planilla tfoot th,
+.planilla tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--color-panel-suave);
+  border-bottom: 0;
+  box-shadow: inset 0 1px 0 var(--color-borde-campo);
+  font-weight: 700;
+}
+
+.planilla tfoot .celda-n {
+  color: var(--color-texto);
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.planilla tfoot output {
+  font-weight: 700;
+}
+
+/* ---- Tarjeta lateral: suma de factores 8 al 16 ---- */
+@media (min-width: 1200px) {
+  .columna-suma {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+.suma-factores-titulo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.suma-factores-valor {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.suma-factores .progress-bar {
+  transition: width 0.2s ease;
+}
+
+.suma-factores[data-estado="excede"] .progress {
+  --bs-progress-bar-bg: var(--color-error-texto);
+}
+
+.suma-factores-mensaje {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 4px solid var(--color-borde-campo);
+  border-radius: var(--radio-sm);
+  background: var(--color-panel-suave);
+  color: var(--color-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.suma-factores[data-estado="ok"] .suma-factores-mensaje {
+  border-left-color: var(--color-exito-texto);
+  background: var(--color-exito-fondo);
+  color: var(--color-exito-texto);
+}
+
+.suma-factores[data-estado="excede"] .suma-factores-mensaje {
+  border-left-color: var(--color-error-texto);
+  background: var(--color-error-fondo);
+  color: var(--color-error-texto);
+  font-weight: 600;
+}
+
+@media (max-width: 575.98px) {
+  .planilla .col-n {
+    width: 5rem;
+  }
+}
+
+.planilla .celda-solo-lectura .planilla-input {
+  color: var(--color-texto-secundario);
+  -webkit-text-fill-color: var(--color-texto-secundario);
+  font-style: italic;
+  opacity: 1;
+}
+
+.muestra-solo-lectura {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1rem;
+  border: 1px dashed var(--color-borde-campo);
+  background: var(--color-fondo);
+}
+
+.leyenda-solo-lectura {
+  color: var(--color-texto);
+  font-weight: 600;
+}
+
+.planilla .celda-solo-lectura:focus-within {
+  outline: none;
+}
