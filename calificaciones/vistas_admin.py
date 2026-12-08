@@ -35,6 +35,7 @@ AVISOS_USUARIOS = {
     "bloquear": "Usuario bloqueado.",
     "desbloquear": "Usuario desbloqueado.",
     "desactivar": "Usuario desactivado.",
+    "reactivar": "Usuario reactivado.",
     "restablecer": "Se envió el correo para restablecer la contraseña.",
 }
 ERRORES_USUARIOS = {
@@ -218,11 +219,19 @@ def _desactivar(usuario):
     return ["is_active"]
 
 
+def _reactivar(usuario):
+    usuario.is_active = True
+    usuario.intentos_fallidos = 0
+    usuario.bloqueado_hasta = None
+    return ["is_active", "intentos_fallidos", "bloqueado_hasta"]
+
+
 # accion de la URL -> (acción de bitácora, cambio local o None, prohibida sobre uno mismo)
 ACCIONES_USUARIO = {
     "bloquear": (auditoria.BLOQUEO, _bloquear, True),
     "desbloquear": (auditoria.DESBLOQUEO, _desbloquear, False),
     "desactivar": (auditoria.DESACTIVACION, _desactivar, True),
+    "reactivar": (auditoria.REACTIVACION, _reactivar, False),
     "restablecer": (auditoria.RESTABLECER_CLAVE, None, False),
 }
 

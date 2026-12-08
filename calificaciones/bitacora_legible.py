@@ -33,6 +33,7 @@ DESCRIPCIONES = {
     auditoria.BLOQUEO: "Bloqueo de usuario",
     auditoria.DESBLOQUEO: "Desbloqueo de usuario",
     auditoria.DESACTIVACION: "Desactivación de usuario",
+    auditoria.REACTIVACION: "Reactivación de usuario",
     auditoria.RESTABLECER_CLAVE: "Restablecer contraseña",
     auditoria.ALTA_CORREDORA: "Alta de corredora",
     auditoria.MODIFICAR_CORREDORA: "Modificar corredora",

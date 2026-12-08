@@ -102,6 +102,7 @@ Archivos: `calificaciones/vistas_admin.py`, `calificaciones/supabase_auth.py`. P
 | **Bloquear** | Bloqueo manual hasta que se desbloquee; la sesión abierta se cierra en la siguiente solicitud. | `BLOQUEO` |
 | **Desbloquear** | Quita el bloqueo manual y el temporal y reinicia los intentos fallidos. | `DESBLOQUEO` |
 | **Desactivar** | Deja la cuenta inactiva (no puede ingresar). | `DESACTIVACION` |
+| **Reactivar** | Vuelve a dejar activa una cuenta desactivada y reinicia los intentos fallidos. | `REACTIVACION` |
 | **Restablecer clave** | Envía el correo de Supabase para restablecer la contraseña. | `RESTABLECER_CLAVE` |
 
 - Un Administrador no puede bloquearse ni desactivarse a sí mismo.

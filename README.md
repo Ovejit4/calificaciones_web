@@ -33,7 +33,7 @@ Proyecto Integrado, Unidad 3. Documentación técnica detallada en [`docs/`](#do
 | Reportes | `/reportes/` | Genera DJ 1949, DJ 1922 y Certificado 70 en CSV o Excel; historial y descarga. | Admin y Analista generan; Auditor consulta |
 | Alertas | `/alertas/` | Variaciones de factores mayores al 50 % respecto del ejercicio anterior; validar o marcar corregida. | Admin, Analista |
 | Bitácora | `/bitacora/` | Eventos de auditoría inmutables, con filtros y exportación CSV. | Admin, Auditor |
-| Usuarios | `/usuarios/` | Alta (crea la cuenta en Supabase Auth), cambio de rol y corredora, bloqueo, desbloqueo, desactivación y restablecer contraseña. | Admin |
+| Usuarios | `/usuarios/` | Alta (crea la cuenta en Supabase Auth), cambio de rol y corredora, bloqueo, desbloqueo, desactivación, reactivación y restablecer contraseña. | Admin |
 | Corredoras | `/corredoras/` | Mantenedor de corredoras. | Admin |
 | Respaldos | `/respaldos/` | Respaldo diario cifrado (AES-256-GCM), respaldo manual, reintento y restauración. | Admin |
 

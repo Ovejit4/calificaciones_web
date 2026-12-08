@@ -37,7 +37,9 @@
                           <form method="post" action="{% url 'usuario_accion' usuario.pk 'desactivar' %}">{% csrf_token %}<button class="btn btn-accion" type="submit">Desactivar</button></form>
                         {% endif %}
                       </div>
-                    {% else %}—{% endif %}
+                    {% else %}
+                      <form method="post" action="{% url 'usuario_accion' usuario.pk 'reactivar' %}">{% csrf_token %}<button class="btn btn-accion" type="submit">Reactivar</button></form>
+                    {% endif %}
                   </td>
                 </tr>
                 {% endwith %}

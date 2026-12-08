@@ -181,6 +181,20 @@ class CambiosDeUsuarioTests(BaseAdmin):
         self.admin.refresh_from_db()
         self.assertEqual(self.admin.corredora, self.otra)
 
+    def test_reactivar_una_cuenta_desactivada_queda_en_bitacora(self):
+        self.accion(self.analista, "desactivar")
+        self.assertContains(
+            self.client.get(reverse("usuarios")),
+            reverse("usuario_accion", args=[self.analista.pk, "reactivar"]),
+        )
+        respuesta = self.accion(self.analista, "reactivar")
+        self.assertRedirects(respuesta, reverse("usuarios") + "?aviso=reactivar", fetch_redirect_response=False)
+        self.analista.refresh_from_db()
+        self.assertTrue(self.analista.is_active)
+        evento = self.eventos(auditoria.REACTIVACION).get()
+        self.assertEqual(evento.valor_anterior["is_active"], False)
+        self.assertEqual(evento.valor_nuevo["is_active"], True)
+
     def test_bloquear_desbloquear_y_desactivar_quedan_en_bitacora(self):
         self.assertRedirects(self.accion(self.analista, "bloquear"), reverse("usuarios") + "?aviso=bloquear",
                              fetch_redirect_response=False)
