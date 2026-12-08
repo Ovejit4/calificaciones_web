@@ -68,12 +68,16 @@ class InyeccionEnFiltrosTests(TestCase):
 
     def test_filtros_de_calificaciones(self):
         for valor in (INYECCION_SQL, INYECCION_HTML):
-            for campo in ("ejercicio", "mercado", "origen", "corredora", "estado"):
+            for campo in ("ejercicio", "mercado", "instrumento", "origen", "corredora", "estado"):
                 with self.subTest(campo=campo, valor=valor):
                     respuesta = self.client.get(reverse("calificaciones"), {campo: valor})
                     self.comprobar_salida(respuesta)
                     # Un valor fuera de las opciones invalida el filtro: no lista nada.
                     self.assertEqual(respuesta.context["registros"], [])
+
+    def test_filtro_de_instrumento_encuentra_por_parte_del_nombre(self):
+        respuesta = self.client.get(reverse("calificaciones"), {"instrumento": "inst"})
+        self.assertEqual([r.instrumento for r in respuesta.context["registros"]], ["INST-1"])
 
     def test_filtro_de_bitacora(self):
         for valor in (INYECCION_SQL, INYECCION_HTML):

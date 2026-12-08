@@ -6,7 +6,7 @@
   <section aria-labelledby="titulo-consulta">
     <header class="page-head">
       <h1 id="titulo-consulta">Calificaciones tributarias</h1>
-      <p class="sub">{% if request.usuario.rol == "CORREDOR" %}Calificaciones de tu corredora.{% else %}Vista global de todas las corredoras.{% endif %} Filtra por ejercicio, mercado, origen, corredora y estado.</p>
+      <p class="sub">{% if request.usuario.rol == "CORREDOR" %}Calificaciones de tu corredora.{% else %}Vista global de todas las corredoras.{% endif %} Filtra por ejercicio, mercado, instrumento, origen, corredora y estado.</p>
     </header>
 
     {% if aviso %}<p class="alert alert-success" role="status">{{ aviso }}</p>{% endif %}

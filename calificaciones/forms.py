@@ -55,6 +55,7 @@ class FiltrosCalificaciones(forms.Form):
 
     ejercicio = forms.ChoiceField(label="Ejercicio", required=False)
     mercado = forms.ChoiceField(label="Mercado", required=False)
+    instrumento = forms.CharField(label="Instrumento", required=False, max_length=100)
     origen = forms.ChoiceField(label="Origen", required=False)
     corredora = forms.ChoiceField(label="Corredora", required=False)
     estado = forms.ChoiceField(label="Estado", required=False)
@@ -87,7 +88,7 @@ class FiltrosCalificaciones(forms.Form):
 
     def filtrar(self, registros):
         campos = {
-            "ejercicio": "ejercicio", "mercado": "mercado", "origen": "origen",
+            "ejercicio": "ejercicio", "mercado": "mercado", "instrumento": "instrumento__icontains", "origen": "origen",
             "corredora": "corredora_id", "estado": "estado",
         }
         filtros = {campos[campo]: valor for campo, valor in self.cleaned_data.items() if valor}
