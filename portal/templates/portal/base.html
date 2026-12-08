@@ -75,6 +75,7 @@
     </div>
   </div>
   <script src="{% estatico 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+  {% if request.usuario %}<script src="{% estatico 'portal/sesion.js' %}" data-expira="{{ request.session.get_expiry_age }}"></script>{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
