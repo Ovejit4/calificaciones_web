@@ -215,7 +215,7 @@ DJANGO_SIN_ENV=1 DJANGO_DEBUG=1 python manage.py test
 
 En GitHub, el flujo [`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml) ejecuta las mismas pruebas con Python 3.12 en cada Pull Request y en cada push a `main`, y revisa que no falten migraciones (`python manage.py makemigrations --check --dry-run`).
 
-**Resultado actual (2026-12-13):** 450 pruebas, todas correctas (`OK`), con las dependencias de `requirements.txt` instaladas. Si faltan `cryptography`, `openpyxl` o `whitenoise`, las pruebas que los necesitan se omiten (sin los tres: `OK (skipped=27)`); con `pip install -r requirements.txt` se ejecutan todas.
+**Resultado actual (2026-12-13):** 451 pruebas, todas correctas (`OK`), con las dependencias de `requirements.txt` instaladas. Si faltan `cryptography`, `openpyxl` o `whitenoise`, las pruebas que los necesitan se omiten (sin los tres: `OK (skipped=27)`); con `pip install -r requirements.txt` se ejecutan todas.
 
 | Archivo | Pruebas | Qué cubre |
 | --- | --: | --- |

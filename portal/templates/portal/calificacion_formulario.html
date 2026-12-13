@@ -44,14 +44,10 @@
             <div class="{% if campo.name == 'ejercicio' or campo.name == 'secuencia' %}col-6 col-md-3 col-xl-1{% elif campo.name == 'corredora' %}col-12 col-md-6 col-xl-3{% else %}col-6 col-md-3 col-xl-2{% endif %}">
               <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %}<span aria-hidden="true"> *</span>{% endif %}</label>
               {{ campo|control }}
-              {% if campo.name == 'instrumento' %}<div class="form-text" id="ayuda-instrumento" aria-live="polite">Escribe el código o el nombre y elige con el teclado. Catálogo inicial de demostración.</div>{% endif %}
+              {% if campo.name == 'instrumento' %}<div class="form-text" id="ayuda-instrumento" aria-live="polite">Elige primero el mercado. Catálogo inicial de demostración: la elegibilidad tributaria de cada plaza queda pendiente de confirmación de NUAM.</div>{% endif %}
               {{ campo.errors }}
             </div>
           {% endfor %}
-          {% if request.usuario.rol != "CORREDOR" %}
-            <datalist id="catalogo-mercado">{% for valor in formulario.catalogo_mercado %}<option value="{{ valor }}">{% endfor %}</datalist>
-          {% endif %}
-          <datalist id="catalogo-instrumento">{% for codigo, nombre in formulario.catalogo_instrumento %}<option value="{{ codigo }}" label="{{ nombre }}">{{ nombre }}</option>{% endfor %}</datalist>
           {{ formulario.catalogo_instrumento_json|json_script:"datos-catalogo-instrumento" }}
         </div>
         <p class="text-body-secondary small mt-3 mb-0"><span aria-hidden="true">*</span> Campo obligatorio.</p>

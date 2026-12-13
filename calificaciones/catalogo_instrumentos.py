@@ -1,62 +1,70 @@
-"""Catálogo inicial de instrumentos para la demostración.
+"""Catálogo inicial de demostración: mercados e instrumentos.
 
-Es una lista explícita y chica de códigos bursátiles de la Bolsa de Santiago.
-No es un catálogo oficial: el alcance tributario definitivo (qué instrumentos
-y mercados se habilitan) queda pendiente de confirmación de NUAM. Por eso solo
-el mercado de Santiago tiene opciones; los demás todavía no tienen catálogo.
+Es la ÚNICA fuente de datos: de aquí salen los desplegables dependientes del
+formulario (Mercado → Instrumento) y la validación en Django. Es una lista
+chica de códigos bursátiles para la demostración, no un catálogo oficial: la
+elegibilidad tributaria de los instrumentos de cada plaza queda pendiente de
+confirmación de NUAM.
 
-Las altas manuales deben usar un código de esta lista para el mercado elegido.
-Los valores históricos (cargas CSV, registros de prueba) no se tocan.
+El valor que se guarda en el campo «mercado» es el que ya usan los datos, las
+cargas CSV y los filtros ("Santiago", "Lima"); para Colombia se usa "Colombia".
+En «instrumento» se guarda solo el código.
 """
 
-# (código que se guarda en el campo «instrumento», nombre que se muestra)
-SANTIAGO = (
-    ("FALABELLA", "Falabella"),
-    ("COPEC", "Empresas Copec"),
-    ("SQM-B", "SQM, serie B"),
-    ("ENTEL", "Entel"),
-    ("EMBONOR-B", "Coca-Cola Embonor, serie B"),
+# (valor guardado en «mercado», etiqueta que ve el usuario, [(código, nombre)])
+MERCADOS = (
+    ("Santiago", "Chile — Bolsa de Santiago", (
+        ("FALABELLA", "Falabella"),
+        ("COPEC", "Empresas Copec"),
+        ("SQM-B", "SQM, serie B"),
+        ("ENTEL", "Entel"),
+        ("EMBONOR-B", "Coca-Cola Embonor, serie B"),
+    )),
+    ("Lima", "Perú — Bolsa de Valores de Lima", (
+        ("FERREYC1", "Ferreycorp"),
+        ("ALICORC1", "Alicorp"),
+        ("INRETC1", "InRetail Perú"),
+    )),
+    ("Colombia", "Colombia — Bolsa de Valores de Colombia", (
+        ("ECOPETROL", "Ecopetrol"),
+    )),
 )
 
-# Clave: nombre del mercado como se guarda hoy ("Santiago") sin distinguir
-# mayúsculas, más la forma larga. Solo se usa para buscar el catálogo; el valor
-# guardado en la calificación no se modifica.
-_CATALOGOS = {
-    "santiago": SANTIAGO,
-    "bolsa de santiago": SANTIAGO,
-}
+_POR_VALOR = {valor: (etiqueta, instrumentos) for valor, etiqueta, instrumentos in MERCADOS}
 
 
-def _clave(mercado):
-    return (mercado or "").strip().casefold()
+def opciones_mercado():
+    """[(valor, etiqueta)] para el desplegable «Mercado»."""
+    return [(valor, etiqueta) for valor, etiqueta, _ in MERCADOS]
+
+
+def etiqueta_mercado(mercado):
+    return _POR_VALOR[mercado][0] if mercado in _POR_VALOR else mercado
 
 
 def catalogo_de(mercado):
-    """Tupla de (código, nombre) del mercado, o () si todavía no tiene catálogo."""
-    return _CATALOGOS.get(_clave(mercado), ())
+    """Tupla de (código, nombre) del mercado (valor guardado exacto), o () si no está."""
+    return _POR_VALOR[mercado][1] if mercado in _POR_VALOR else ()
 
 
-def mercado_con_catalogo(mercado):
-    return bool(catalogo_de(mercado))
+def opciones_instrumento(mercado):
+    """[(código, "código — nombre")] para el desplegable «Instrumento»."""
+    return [(codigo, f"{codigo} — {nombre}") for codigo, nombre in catalogo_de(mercado)]
 
 
 def catalogo_para_formulario():
-    """{mercado en minúsculas: [{codigo, nombre}]} para el selector del formulario."""
+    """{valor de mercado: [{codigo, texto}]} para el JavaScript del formulario."""
     return {
-        clave: [{"codigo": codigo, "nombre": nombre} for codigo, nombre in opciones]
-        for clave, opciones in _CATALOGOS.items()
+        valor: [{"codigo": codigo, "texto": f"{codigo} — {nombre}"} for codigo, nombre in instrumentos]
+        for valor, _, instrumentos in MERCADOS
     }
 
 
-def mensaje_instrumento_invalido(mercado, codigo):
-    """Texto de error si el código no es válido para el mercado; None si es válido."""
-    opciones = catalogo_de(mercado)
-    if not opciones:
-        return (
-            f"Todavía no hay un catálogo de instrumentos habilitado para el mercado «{mercado}» "
-            "en la demostración."
-        )
-    if codigo not in {c for c, _ in opciones}:
-        lista = ", ".join(c for c, _ in opciones)
-        return f"«{codigo}» no está en el catálogo de {mercado}. Elige uno de la lista: {lista}."
+def mensaje_par_invalido(mercado, codigo):
+    """Texto de error si el par mercado–instrumento no está en el catálogo; None si es válido."""
+    if mercado not in _POR_VALOR:
+        return "Selecciona un mercado de la lista."
+    if codigo not in {c for c, _ in catalogo_de(mercado)}:
+        lista = ", ".join(c for c, _ in catalogo_de(mercado))
+        return f"«{codigo}» no está en el catálogo de {etiqueta_mercado(mercado)}. Elige uno de la lista: {lista}."
     return None

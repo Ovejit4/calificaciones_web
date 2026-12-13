@@ -202,75 +202,93 @@ class EdicionYEliminacionTests(BaseMantenedor):
         self.assertEqual(respuesta.status_code, 302)
         self.assertFalse(CalificacionTributaria.objects.get(secuencia=9).factores.exists())
 
-    def test_instrumento_usa_el_catalogo_de_la_demo_en_santiago(self):
-        """Selector con buscador: el código y el nombre se muestran, solo el código se guarda."""
-        iniciar_sesion(self.client, self.corredor_a)
-        pagina = self.client.get(reverse("calificacion_nueva"), {})
-        self.assertContains(pagina, 'list="catalogo-instrumento"')
-        self.assertContains(pagina, 'autocomplete="off"')
-        formulario = pagina.context["formulario"]
-        self.assertEqual("Santiago" in dict(formulario.fields["mercado"].choices), True)
-        for codigo in ("FALABELLA", "COPEC", "SQM-B", "ENTEL", "EMBONOR-B"):
-            ok = self.client.post(reverse("calificacion_nueva"), datos_formulario(instrumento=codigo, secuencia=str(10 + len(codigo))))
-            self.assertEqual(ok.status_code, 302, codigo)
-            self.assertTrue(CalificacionTributaria.objects.filter(instrumento=codigo).exists())
-        # Se guarda solo el código, no el nombre.
-        self.assertFalse(CalificacionTributaria.objects.filter(instrumento__icontains="Falabella").exclude(instrumento="FALABELLA").exists())
+    def test_mercado_muestra_las_tres_plazas_a_todos_los_roles(self):
+        """Mercado e Instrumento son desplegables dependientes con una sola fuente: el catálogo."""
+        for rol in ("CORREDOR", "ANALISTA", "ADMIN"):
+            with self.subTest(rol=rol):
+                usuario = self.corredor_a if rol == "CORREDOR" else crear_usuario(rol)
+                iniciar_sesion(self.client, usuario)
+                pagina = self.client.get(reverse("calificacion_nueva"))
+                formulario = pagina.context["formulario"]
+                self.assertEqual([v for v, _ in formulario.fields["mercado"].choices][1:], ["Santiago", "Lima", "Colombia"])
+                self.assertContains(pagina, "Chile — Bolsa de Santiago")
+                self.assertContains(pagina, "Perú — Bolsa de Valores de Lima")
+                self.assertContains(pagina, "Colombia — Bolsa de Valores de Colombia")
+                # En una calificación nueva, Instrumento queda deshabilitado hasta elegir mercado.
+                self.assertIn("disabled", formulario.fields["instrumento"].widget.attrs)
+                self.assertContains(pagina, "data-catalogo-instrumento")
+                self.assertContains(pagina, "FERREYC1")  # el catálogo viaja al JavaScript (json_script)
 
-    def test_codigo_fuera_del_catalogo_se_rechaza_en_santiago(self):
+    def test_cada_mercado_guarda_un_par_valido_solo_con_el_codigo(self):
+        iniciar_sesion(self.client, self.corredor_a)
+        pares = [("Santiago", "FALABELLA"), ("Santiago", "EMBONOR-B"), ("Lima", "FERREYC1"),
+                 ("Lima", "ALICORC1"), ("Lima", "INRETC1"), ("Colombia", "ECOPETROL")]
+        for numero, (mercado, codigo) in enumerate(pares, start=50):
+            ok = self.client.post(reverse("calificacion_nueva"), datos_formulario(
+                mercado=mercado, instrumento=codigo, secuencia=str(numero)))
+            self.assertEqual(ok.status_code, 302, (mercado, codigo))
+            guardada = CalificacionTributaria.objects.get(secuencia=numero, propietario=self.corredor_a)
+            self.assertEqual((guardada.mercado, guardada.instrumento), (mercado, codigo))
+
+    def test_django_rechaza_pares_fuera_del_catalogo(self):
         for usuario in (self.corredor_a, self.admin):
             iniciar_sesion(self.client, usuario)
-            for invalido in ("INVENTADO", "QA-DEMO", "TEST-1", "PRUEBA", "falabella"):
-                with self.subTest(rol=usuario.rol, codigo=invalido):
-                    extra = {"corredora": self.corredora_a.pk} if usuario.rol != "CORREDOR" else {}
-                    r = self.client.post(reverse("calificacion_nueva"), datos_formulario(instrumento=invalido, secuencia="5", **extra))
+            extra = {"corredora": self.corredora_a.pk} if usuario.rol != "CORREDOR" else {}
+            casos = [("Lima", "FALABELLA"), ("Santiago", "FERREYC1"), ("Colombia", "COPEC"),
+                     ("Santiago", "QA-DEMO"), ("Santiago", "TEST-1"), ("Santiago", "PRUEBA"),
+                     ("Santiago", "falabella")]
+            for mercado, codigo in casos:
+                with self.subTest(rol=usuario.rol, par=(mercado, codigo)):
+                    r = self.client.post(reverse("calificacion_nueva"), datos_formulario(
+                        mercado=mercado, instrumento=codigo, secuencia="5", **extra))
                     self.assertEqual(r.status_code, 200)
-                    self.assertContains(r, "no está en el catálogo de Santiago")
-                    self.assertFalse(CalificacionTributaria.objects.filter(instrumento=invalido).exists())
+                    self.assertContains(r, "no está en el catálogo de")
+                    self.assertFalse(CalificacionTributaria.objects.filter(instrumento=codigo).exists())
+            r = self.client.post(reverse("calificacion_nueva"), datos_formulario(
+                mercado="ACN", instrumento="FALABELLA", secuencia="5", **extra))
+            self.assertContains(r, "Selecciona un mercado de la lista.")
 
-    def test_otro_mercado_dice_que_no_hay_catalogo_habilitado(self):
-        iniciar_sesion(self.client, self.admin)
-        r = self.client.post(reverse("calificacion_nueva"), datos_formulario(
-            mercado="Lima", instrumento="BVN", secuencia="7", corredora=self.corredora_a.pk,
-        ))
-        self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Todavía no hay un catálogo de instrumentos habilitado")
-        self.assertFalse(CalificacionTributaria.objects.filter(instrumento="BVN").exists())
-
-    def test_registro_historico_conserva_su_instrumento_pero_el_cambio_se_valida(self):
-        historica = self.crear(self.corredora_a, instrumento="QA-NUAM-HIST", secuencia=3)
+    def test_registro_historico_conserva_su_par_pero_el_cambio_se_valida(self):
+        historica = self.crear(self.corredora_a, instrumento="QA-NUAM-HIST", mercado="ACN", secuencia=3)
         iniciar_sesion(self.client, self.admin)
         ruta = reverse("calificacion_editar", args=[historica.pk])
-        self.assertContains(self.client.get(ruta), 'value="QA-NUAM-HIST"')
-        # Conservar el valor guardado mientras se cambia otro campo.
+        pagina = self.client.get(ruta)
+        self.assertContains(pagina, "ACN (valor guardado)")
+        self.assertContains(pagina, "QA-NUAM-HIST (valor guardado)")
+        # Conservar el par guardado mientras se cambia otro campo.
         r = self.client.post(ruta, datos_formulario(
-            instrumento="QA-NUAM-HIST", secuencia="3", estado="DECLARADO", corredora=self.corredora_a.pk,
-        ))
+            mercado="ACN", instrumento="QA-NUAM-HIST", secuencia="3", estado="DECLARADO", corredora=self.corredora_a.pk))
         self.assertEqual(r.status_code, 302)
         historica.refresh_from_db()
-        self.assertEqual((historica.instrumento, historica.estado), ("QA-NUAM-HIST", "DECLARADO"))
-        # Si cambia el instrumento, el nuevo código se valida.
+        self.assertEqual((historica.mercado, historica.instrumento, historica.estado), ("ACN", "QA-NUAM-HIST", "DECLARADO"))
+        # Si cambia el instrumento o el mercado, la combinación nueva se valida.
+        for mercado, codigo in (("ACN", "OTRO"), ("Santiago", "QA-NUAM-HIST"), ("Lima", "COPEC")):
+            r = self.client.post(ruta, datos_formulario(
+                mercado=mercado, instrumento=codigo, secuencia="3", corredora=self.corredora_a.pk))
+            self.assertEqual(r.status_code, 200, (mercado, codigo))
         r = self.client.post(ruta, datos_formulario(
-            instrumento="OTRO-INVALIDO", secuencia="3", corredora=self.corredora_a.pk,
-        ))
-        self.assertContains(r, "no está en el catálogo de Santiago")
-        r = self.client.post(ruta, datos_formulario(
-            instrumento="COPEC", secuencia="3", corredora=self.corredora_a.pk,
-        ))
+            mercado="Lima", instrumento="ALICORC1", secuencia="3", corredora=self.corredora_a.pk))
         self.assertEqual(r.status_code, 302)
         historica.refresh_from_db()
-        self.assertEqual(historica.instrumento, "COPEC")
+        self.assertEqual((historica.mercado, historica.instrumento), ("Lima", "ALICORC1"))
 
-    def test_version_privada_conserva_el_instrumento_heredado_de_la_base(self):
-        base = self.crear(self.corredora_a, origen="BOLSA", instrumento="QA-NUAM-HIST", secuencia=4)
+    def test_edicion_precarga_mercado_e_instrumento_guardados(self):
+        valida = self.crear(self.corredora_a, instrumento="ALICORC1", mercado="Lima", secuencia=8)
+        iniciar_sesion(self.client, self.admin)
+        formulario = self.client.get(reverse("calificacion_editar", args=[valida.pk])).context["formulario"]
+        self.assertEqual((formulario["mercado"].value(), formulario["instrumento"].value()), ("Lima", "ALICORC1"))
+        self.assertEqual([v for v, _ in formulario.fields["instrumento"].widget.choices][1:], ["FERREYC1", "ALICORC1", "INRETC1"])
+        self.assertNotIn("disabled", formulario.fields["instrumento"].widget.attrs)
+
+    def test_version_privada_conserva_el_par_heredado_de_la_base(self):
+        base = self.crear(self.corredora_a, origen="BOLSA", instrumento="QA-NUAM-HIST", mercado="ACN", secuencia=4)
         iniciar_sesion(self.client, self.corredor_a)
         ruta = reverse("calificacion_version", args=[base.pk])
-        self.assertContains(self.client.get(ruta), 'value="QA-NUAM-HIST"')
-        r = self.client.post(ruta, datos_formulario(instrumento="QA-NUAM-HIST", secuencia="4", estado="EN_REVISION"))
+        self.assertContains(self.client.get(ruta), "QA-NUAM-HIST (valor guardado)")
+        r = self.client.post(ruta, datos_formulario(mercado="ACN", instrumento="QA-NUAM-HIST", secuencia="4", estado="EN_REVISION"))
         self.assertEqual(r.status_code, 302)
         self.assertTrue(CalificacionTributaria.objects.filter(
-            instrumento="QA-NUAM-HIST", origen="CORREDOR", propietario=self.corredor_a,
-        ).exists())
+            instrumento="QA-NUAM-HIST", mercado="ACN", origen="CORREDOR", propietario=self.corredor_a).exists())
 
     def test_editar_sin_cambiar_clave_no_se_considera_duplicada(self):
         calificacion = self.crear(self.corredora_a)

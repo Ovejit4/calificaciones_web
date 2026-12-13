@@ -33,7 +33,7 @@ La numeración de las historias de usuario **no es la misma** en los dos documen
 
 | DEC-17 | 2026-12-13 | Cada Corredor modifica solo su versión privada; la base compartida no cambia | Evaluación 3, HU-04 |
 | DEC-18 | 2026-12-13 | El Analista y el Auditor no ven las versiones privadas (pendiente de confirmar con el docente) | Líder; pendiente |
-| DEC-19 | 2026-12-13 | Mercado es una lista cerrada para el Corredor; el instrumento sale de un catálogo explícito de la demo (solo Santiago, 5 códigos) y se valida en el servidor | Evaluación 3 |
+| DEC-19 | 2026-12-13 | Mercado e Instrumento son desplegables dependientes que salen de un catálogo inicial de demostración (Santiago, Lima, Colombia) y el par se valida en el servidor | Evaluación 3 |
 
 ## DEC-01 Ingreso con RUT o correo
 
@@ -158,7 +158,7 @@ La numeración de las historias de usuario **no es la misma** en los dos documen
 ## DEC-17 a DEC-19 Aislamiento por operador y selectores
 
 - **Contexto:** la evaluación 3 pidió que la modificación de un operador no afecte a otro, ni dentro de la misma corredora.
-- **Decisión:** cada registro tiene `propietario`; el Corredor guarda solo su versión privada y la base compartida no cambia (DEC-17). El Analista y el Auditor ven solo lo compartido; es una decisión **pendiente** de confirmar con el docente (DEC-18). El mercado es una lista cerrada para el Corredor y el instrumento sale de un catálogo inicial de demostración (`calificaciones/catalogo_instrumentos.py`: FALABELLA, COPEC, SQM-B, ENTEL y EMBONOR-B para Santiago; otros mercados aún sin catálogo). Un valor histórico fuera del catálogo se conserva al editar o crear una versión; si se cambia, se valida. El alcance definitivo queda pendiente de NUAM (DEC-19).
+- **Decisión:** cada registro tiene `propietario`; el Corredor guarda solo su versión privada y la base compartida no cambia (DEC-17). El Analista y el Auditor ven solo lo compartido; es una decisión **pendiente** de confirmar con el docente (DEC-18). Mercado e Instrumento son desplegables dependientes para todos los roles, alimentados y validados desde una sola fuente (`calificaciones/catalogo_instrumentos.py`): Santiago (FALABELLA, COPEC, SQM-B, ENTEL, EMBONOR-B), Lima (FERREYC1, ALICORC1, INRETC1) y Colombia (ECOPETROL). Un par histórico fuera del catálogo se conserva al editar o crear una versión; si cambia el mercado o el instrumento, la combinación se valida. El alcance definitivo queda pendiente de NUAM (DEC-19).
 - **Implementación:** migración 0012, `calificaciones/vistas_mantenedor.py`, `calificaciones/forms.py`. Detalle y pruebas AI-01 a AI-23: [aislamiento-y-correcciones.md](aislamiento-y-correcciones.md).
 
 ## Decisiones que siguen abiertas

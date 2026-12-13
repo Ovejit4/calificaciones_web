@@ -4,9 +4,10 @@ from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db.models import Q
 
-from .catalogo_instrumentos import catalogo_de, catalogo_para_formulario, mensaje_instrumento_invalido
+from .catalogo_instrumentos import (
+    catalogo_para_formulario, mensaje_par_invalido, opciones_instrumento, opciones_mercado,
+)
 from .calculo import DESPLAZAMIENTO_FACTOR, MONTO_MAX, MONTO_MIN, NUMEROS_MONTO, calcular_factores
 from .models import CalificacionTributaria, Corredora
 from .validadores import FACTOR_MAX, FACTOR_MIN, normalizar_rut, validar_factores
@@ -128,29 +129,6 @@ class CampoDecimalConComa(forms.DecimalField):
         # Sin min/max/step de HTML: el campo de texto no debe rechazar la coma en el navegador.
         return {}
 
-def catalogo_valores(campo, usuario, actual=None):
-    """Valores ya conocidos de "mercado" o "instrumento" para el selector.
-
-    Sale de las calificaciones existentes (y, para el mercado, de la corredora):
-    no hay un catálogo oficial confirmado, así que no se inventa ninguno. Para
-    un Corredor solo cuenta lo de su corredora que él puede ver (compartido y
-    propio). El valor que ya tiene el registro se conserva aunque ya no esté
-    en uso (valores históricos)."""
-    registros = CalificacionTributaria.objects.all()
-    corredoras = Corredora.objects.all()
-    if usuario.rol == "CORREDOR":
-        registros = registros.filter(corredora_id=usuario.corredora_id).filter(
-            Q(propietario=usuario) | Q(propietario__isnull=True)
-        )
-        corredoras = corredoras.filter(pk=usuario.corredora_id)
-    valores = set(registros.values_list(campo, flat=True))
-    if campo == "mercado":
-        valores |= set(corredoras.values_list("mercado", flat=True))
-    if actual:
-        valores.add(actual)
-    return sorted(valor for valor in valores if valor)
-
-
 class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
     """Ingreso y edición manual de una calificación (RF-17, RF-18).
 
@@ -193,28 +171,34 @@ class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
         else:
             self.fields["corredora"].queryset = Corredora.objects.order_by("razon_social")
 
-        # Mercado e instrumento: selector con los valores conocidos. El Corredor solo
-        # elige entre ellos (se valida en el servidor); Administrador y Analista, que
-        # dan de alta instrumentos nuevos, escriben el valor con sugerencias.
-        for campo, etiqueta in (("mercado", "Mercado"),):
-            actual = getattr(self.instance, campo) if self.instance.pk else (self.initial.get(campo))
-            valores = catalogo_valores(campo, usuario, actual)
-            if usuario.rol == "CORREDOR":
-                self.fields[campo] = forms.ChoiceField(
-                    label=etiqueta, choices=[("", "Selecciona…")] + [(valor, valor) for valor in valores],
-                    error_messages={"invalid_choice": f"Selecciona un {etiqueta.lower()} de la lista."},
-                )
-            else:
-                self.fields[campo].widget.attrs["list"] = f"catalogo-{campo}"
-            setattr(self, f"catalogo_{campo}", valores)
-
-        # Instrumento: desplegable con buscador (datalist) para todos los roles. Las
-        # opciones salen del catálogo explícito de la demo según el mercado y el
-        # navegador no ofrece sugerencias de su historial (autocomplete="off").
-        self.fields["instrumento"].widget.attrs.update({
-            "list": "catalogo-instrumento", "autocomplete": "off", "autocapitalize": "characters",
-            "spellcheck": "false", "data-catalogo-instrumento": "",
-        })
+        # Mercado e instrumento: dos desplegables dependientes que salen del catálogo
+        # inicial de demostración (calificaciones/catalogo_instrumentos.py). Un par
+        # histórico fuera del catálogo se conserva como opción mientras no se cambie.
+        base = self.instance if self.instance.pk else None
+        base_mercado = base.mercado if base else self.initial.get("mercado")
+        base_instrumento = base.instrumento if base else self.initial.get("instrumento")
+        opciones = opciones_mercado()
+        if base_mercado and base_mercado not in dict(opciones):
+            opciones.append((base_mercado, f"{base_mercado} (valor guardado)"))
+        self.fields["mercado"] = forms.ChoiceField(
+            label="Mercado", choices=[("", "Selecciona un mercado")] + opciones,
+            error_messages={"invalid_choice": "Selecciona un mercado de la lista."},
+        )
+        mercado_actual = (
+            self.data.get(self.add_prefix("mercado")) if self.is_bound else base_mercado
+        ) or ""
+        opciones_inst = opciones_instrumento(mercado_actual)
+        if (base_instrumento and mercado_actual == base_mercado
+                and base_instrumento not in dict(opciones_inst)):
+            opciones_inst.append((base_instrumento, f"{base_instrumento} (valor guardado)"))
+        self.fields["instrumento"] = forms.CharField(
+            label="Instrumento", max_length=100,
+            widget=forms.Select(choices=[("", "Selecciona un instrumento")] + opciones_inst),
+        )
+        # Instrumento queda deshabilitado hasta elegir un mercado (el JavaScript lo habilita).
+        self.fields["instrumento"].widget.attrs["data-catalogo-instrumento"] = ""
+        if not mercado_actual:
+            self.fields["instrumento"].widget.attrs["disabled"] = True
 
         # Un estado heredado (por ejemplo de una carga) se conserva como opción.
         estado_actual = self.instance.estado if self.instance.pk else None
@@ -240,15 +224,6 @@ class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
                 label=f"Factor {numero}", required=False, max_digits=9, decimal_places=8,
                 min_value=0, max_value=1, initial=existentes.get(numero), disabled=self.factores_bloqueados,
             )
-
-    @property
-    def catalogo_instrumento(self):
-        """Opciones (código, nombre) del mercado que muestra el formulario ahora."""
-        if self.is_bound:
-            mercado = self.data.get(self.add_prefix("mercado"))
-        else:
-            mercado = self.initial.get("mercado") or (self.instance.mercado if self.instance.pk else None)
-        return catalogo_de(mercado)
 
     @property
     def catalogo_instrumento_json(self):
@@ -298,7 +273,7 @@ class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
         # formulario (Corredor), por eso se valida aquí para todos los roles.
         for mensaje in self._errores_numeros_monto():
             self.add_error(None, mensaje)
-        self._validar_instrumento(datos)
+        self._validar_par(datos)
         if corredora is not None and all(valor not in (None, "") for valor in clave.values()):
             # La clave se revisa dentro del mismo ámbito: el de la versión privada
             # del Corredor o el de los registros compartidos.
@@ -312,25 +287,24 @@ class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
                 raise ValidationError(MENSAJE_DUPLICADA)
         return datos
 
-    def _instrumento_conservado(self, codigo):
-        """True si el código es el que ya tenía el registro (edición) o el heredado de
-        la base (crear versión): un valor histórico fuera del catálogo se puede conservar."""
+    def _par_conservado(self, mercado, codigo):
+        """True si el par es el que ya tenía el registro (edición) o el heredado de la
+        base (crear versión): un par histórico fuera del catálogo se puede conservar."""
         if self.instance.pk:
-            return codigo == self.instance.instrumento
-        return codigo == self.initial.get("instrumento")
+            return (mercado, codigo) == (self.instance.mercado, self.instance.instrumento)
+        return (mercado, codigo) == (self.initial.get("mercado"), self.initial.get("instrumento"))
 
-    def _validar_instrumento(self, datos):
-        """Altas manuales: el código debe estar en el catálogo del mercado elegido.
+    def _validar_par(self, datos):
+        """Altas y cambios: el par mercado–instrumento debe estar en el catálogo.
 
         No cambia mayúsculas ni normaliza: se compara el valor tal como llega. Si el
-        usuario cambia el instrumento, el nuevo código se valida; si lo conserva, no."""
+        usuario cambia el mercado o el instrumento, la nueva combinación se valida."""
         codigo, mercado = datos.get("instrumento"), datos.get("mercado")
-        if not codigo or not mercado or self._instrumento_conservado(codigo):
+        if not codigo or not mercado or self._par_conservado(mercado, codigo):
             return
-        mensaje = mensaje_instrumento_invalido(mercado, codigo)
+        mensaje = mensaje_par_invalido(mercado, codigo)
         if mensaje:
             self.add_error("instrumento", mensaje)
-            datos.pop("instrumento", None)
 
     def _get_validation_exclusions(self):
         # La clave de negocio ya se revisó en clean() con un mensaje claro;

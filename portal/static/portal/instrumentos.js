@@ -1,34 +1,34 @@
-// Selector de «Instrumento» con buscador (datalist nativo, sin dependencias).
-// Las opciones salen del catálogo explícito de la demo según el mercado elegido.
-// La validación real se hace en el servidor (calificaciones/forms.py).
+// «Mercado» e «Instrumento»: desplegables dependientes (select nativos, sin dependencias).
+// Los datos salen del catálogo de demostración que entrega el servidor; la validación
+// real se hace en Django (calificaciones/forms.py).
 (function () {
   "use strict";
   var datos = document.getElementById("datos-catalogo-instrumento");
-  var lista = document.getElementById("catalogo-instrumento");
-  var campo = document.querySelector("[data-catalogo-instrumento]");
+  var instrumento = document.querySelector("[data-catalogo-instrumento]");
   var mercado = document.getElementById("id_mercado");
   var ayuda = document.getElementById("ayuda-instrumento");
-  if (!datos || !lista || !campo || !mercado) return;
+  if (!datos || !instrumento || !mercado) return;
   var catalogos = JSON.parse(datos.textContent);
   var textoBase = ayuda ? ayuda.textContent : "";
 
-  function actualizar() {
-    var opciones = catalogos[(mercado.value || "").trim().toLowerCase()] || [];
-    lista.textContent = "";
-    opciones.forEach(function (op) {
-      var o = document.createElement("option");
-      o.value = op.codigo;
-      o.label = op.nombre;
-      o.textContent = op.nombre;
-      lista.appendChild(o);
-    });
+  function opcion(valor, texto) {
+    var o = document.createElement("option");
+    o.value = valor;
+    o.textContent = texto;
+    return o;
+  }
+
+  // Al cambiar de mercado se limpia el instrumento y se pide elegir uno nuevo.
+  function alCambiarMercado() {
+    var lista = catalogos[mercado.value] || [];
+    instrumento.textContent = "";
+    instrumento.appendChild(opcion("", "Selecciona un instrumento"));
+    lista.forEach(function (op) { instrumento.appendChild(opcion(op.codigo, op.texto)); });
+    instrumento.value = "";
+    instrumento.disabled = !lista.length;
     if (ayuda) {
-      ayuda.textContent = opciones.length || !mercado.value
-        ? textoBase
-        : "Todavía no hay un catálogo habilitado para la demo en este mercado.";
+      ayuda.textContent = lista.length ? "Elige un instrumento de este mercado." : textoBase;
     }
   }
-  mercado.addEventListener("change", actualizar);
-  mercado.addEventListener("input", actualizar);
-  actualizar();
+  mercado.addEventListener("change", alCambiarMercado);
 })();
