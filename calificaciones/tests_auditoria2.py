@@ -22,7 +22,7 @@ from .sesion_pruebas import crear_usuario, iniciar_sesion
 
 def nueva_calificacion(corredora, **campos):
     datos = {
-        "corredora": corredora, "ejercicio": 2025, "mercado": "Santiago", "instrumento": "INST-1",
+        "corredora": corredora, "ejercicio": 2025, "mercado": "Santiago", "instrumento": "FALABELLA",
         "secuencia": 1, "origen": "CORREDOR", "estado": "PENDIENTE", "rut_inversionista": "11111111-1",
     }
     datos.update(campos)
@@ -308,7 +308,7 @@ class SeparadorMilesTests(TestCase):
         admin = crear_usuario("ADMIN")
         iniciar_sesion(self.client, admin)
         respuesta = self.client.post(reverse("calificacion_nueva"), {
-            "ejercicio": "2025", "mercado": "Santiago", "instrumento": "INST-1", "secuencia": "1",
+            "ejercicio": "2025", "mercado": "Santiago", "instrumento": "FALABELLA", "secuencia": "1",
             "origen": "CORREDOR", "estado": "PENDIENTE", "rut_inversionista": "12.345.678-5",
             "corredora": admin.corredora.pk, "factor_8": "0,15", "monto_1": "1.250.000",
         })

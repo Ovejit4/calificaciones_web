@@ -19,7 +19,7 @@ from .tests_mantenedor import datos_formulario
 
 def crear_calificacion(usuario, corredora, ejercicio, factores, **campos):
     datos = {
-        "corredora": corredora, "ejercicio": ejercicio, "mercado": "Santiago", "instrumento": "INST-1",
+        "corredora": corredora, "ejercicio": ejercicio, "mercado": "Santiago", "instrumento": "FALABELLA",
         "secuencia": 1, "origen": "CORREDOR", "estado": "PENDIENTE", "rut_inversionista": "11111111-1",
     }
     datos.update(campos)

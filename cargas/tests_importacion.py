@@ -145,7 +145,7 @@ class MercadoLargoTests(CargaMasivaBase):
 
     def test_carga_actualiza_calificacion_creada_a_mano_con_mercado_santiago(self):
         respuesta = self.client.post(reverse("calificacion_nueva"), {
-            "ejercicio": "2025", "mercado": "Santiago", "instrumento": "INST-A", "secuencia": "1",
+            "ejercicio": "2025", "mercado": "Santiago", "instrumento": "FALABELLA", "secuencia": "1",
             "origen": "CORREDOR", "estado": "DECLARADO", "rut_inversionista": "22.222.222-2",
             "corredora": self.corredora.pk, "factor_8": "0.15", "factor_9": "0.08",
         })
@@ -153,7 +153,7 @@ class MercadoLargoTests(CargaMasivaBase):
         manual = CalificacionTributaria.objects.get()
         self.assertEqual(manual.mercado, "Santiago")
 
-        lote = (ENCABEZADO + "2025;Santiago;INST-A;1;11.111.111-1;A;0,25;0,5\n").encode()
+        lote = (ENCABEZADO + "2025;Santiago;FALABELLA;1;11.111.111-1;A;0,25;0,5\n").encode()
         previa = self.subir(lote)
         self.assertContains(previa, "altas 0, actualizaciones 1")
         respuesta, archivo = self.subir_y_confirmar(lote)

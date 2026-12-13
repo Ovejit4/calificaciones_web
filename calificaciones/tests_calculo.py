@@ -220,7 +220,7 @@ class MismasReglasManualYCsvTests(BaseMantenedor):
 
     def manual(self, factor_8, factor_9):
         return self.client.post(reverse("calificacion_nueva"), datos_formulario(
-            corredora=self.corredora_a.pk, mercado="ACN", factor_8=factor_8, factor_9=factor_9,
+            corredora=self.corredora_a.pk, mercado="Santiago", factor_8=factor_8, factor_9=factor_9,
         ))
 
     def test_mismo_resultado_para_los_mismos_factores(self):

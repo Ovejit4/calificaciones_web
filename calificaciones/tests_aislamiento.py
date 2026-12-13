@@ -22,7 +22,7 @@ FACTORES_BASE = {8: Decimal("0.4"), 9: Decimal("0.2")}
 
 def datos(**cambios):
     base = {
-        "ejercicio": "2025", "mercado": "Santiago", "instrumento": "INST-1", "secuencia": "1",
+        "ejercicio": "2025", "mercado": "Santiago", "instrumento": "FALABELLA", "secuencia": "1",
         "origen": "CORREDOR", "estado": "PENDIENTE", "rut_inversionista": "11111111-1",
     }
     base.update(cambios)
@@ -44,7 +44,7 @@ class EscenarioAislamiento(TestCase):
 
     def crear(self, corredora, propietario=None, factores=None, **campos):
         valores = {
-            "corredora": corredora, "ejercicio": 2025, "mercado": "Santiago", "instrumento": "INST-1",
+            "corredora": corredora, "ejercicio": 2025, "mercado": "Santiago", "instrumento": "FALABELLA",
             "secuencia": 1, "origen": "CORREDOR", "estado": "PENDIENTE", "rut_inversionista": "11111111-1",
             "propietario": propietario,
         }

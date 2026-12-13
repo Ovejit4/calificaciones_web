@@ -31,6 +31,10 @@ La numeración de las historias de usuario **no es la misma** en los dos documen
 | DEC-15 | 2026-12-05 | WhiteNoise obligatorio fuera de desarrollo; sin manifiesto ni `collectstatic` | Revisión E1 |
 | DEC-16 | 2026-12-05 | No indexar aparte una clave foránea que ya es prefijo de un UNIQUE o de la PK | Revisión I2 |
 
+| DEC-17 | 2026-12-13 | Cada Corredor modifica solo su versión privada; la base compartida no cambia | Evaluación 3, HU-04 |
+| DEC-18 | 2026-12-13 | El Analista y el Auditor no ven las versiones privadas (pendiente de confirmar con el docente) | Líder; pendiente |
+| DEC-19 | 2026-12-13 | Mercado es una lista cerrada para el Corredor; el instrumento sale de un catálogo explícito de la demo (solo Santiago, 5 códigos) y se valida en el servidor | Evaluación 3 |
+
 ## DEC-01 Ingreso con RUT o correo
 
 - **Contexto:** la historia HU-08 pide ingresar con RUT, pero Supabase Auth identifica a las personas por correo. El SRS dejaba abierta la decisión D-01 con el correo como opción por defecto.
@@ -150,6 +154,12 @@ La numeración de las historias de usuario **no es la misma** en los dos documen
   Los UNIQUE **parciales** no cuentan: `uq_alerta_abierta` solo indexa las alertas con estado ABIERTA, así que no sirve para buscar todas las alertas de una calificación, y `alerta.calificacion_id` conserva su índice. Aparte, por el hallazgo I1, se quitó de la 0010 el índice compuesto `ix_reporte_corredora_fecha` porque ninguna consulta real lo usaba; se mantiene el índice de la clave foránea `reporte_tributario.corredora_id`, que usan la comprobación PROTECT al eliminar una corredora (`corredora_eliminar`) y el `select_related("corredora")` del historial de reportes (el Corredor no entra a la pantalla Reportes, así que no hay un historial filtrado por su corredora).
 - **Implementación:** `calificaciones/models.py` (comentarios «Sin índice propio… (I2)»), migraciones 0010 y 0011. Pruebas: `calificaciones/tests_indices.py`. Detalle: [modelo-datos.md](modelo-datos.md#índices).
 - **Origen:** revisión de calidad, hallazgo I2.
+
+## DEC-17 a DEC-19 Aislamiento por operador y selectores
+
+- **Contexto:** la evaluación 3 pidió que la modificación de un operador no afecte a otro, ni dentro de la misma corredora.
+- **Decisión:** cada registro tiene `propietario`; el Corredor guarda solo su versión privada y la base compartida no cambia (DEC-17). El Analista y el Auditor ven solo lo compartido; es una decisión **pendiente** de confirmar con el docente (DEC-18). El mercado es una lista cerrada para el Corredor y el instrumento sale de un catálogo inicial de demostración (`calificaciones/catalogo_instrumentos.py`: FALABELLA, COPEC, SQM-B, ENTEL y EMBONOR-B para Santiago; otros mercados aún sin catálogo). Un valor histórico fuera del catálogo se conserva al editar o crear una versión; si se cambia, se valida. El alcance definitivo queda pendiente de NUAM (DEC-19).
+- **Implementación:** migración 0012, `calificaciones/vistas_mantenedor.py`, `calificaciones/forms.py`. Detalle y pruebas AI-01 a AI-23: [aislamiento-y-correcciones.md](aislamiento-y-correcciones.md).
 
 ## Decisiones que siguen abiertas
 
