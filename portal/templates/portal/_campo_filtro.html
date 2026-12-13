@@ -1,0 +1,18 @@
+{% load formularios %}{% if campo.name == "estado" or campo.name == "periodo" %}
+  <fieldset class="filtro-segmentado">
+    <legend>{{ campo.label }}</legend>
+    <div class="segmentos">
+      {% for opcion in campo %}
+        <input type="radio" name="{{ campo.html_name }}" value="{{ opcion.data.value }}" id="{{ campo.auto_id }}_{{ forloop.counter0 }}"{% if opcion.data.selected %} checked{% endif %} class="btn-check" autocomplete="off">
+        <label class="btn btn-segmento" for="{{ campo.auto_id }}_{{ forloop.counter0 }}">{{ opcion.choice_label }}</label>
+      {% endfor %}
+    </div>
+    {{ campo.errors }}
+  </fieldset>
+{% else %}
+  <div class="col-12 col-sm-6 col-md-auto campo-filtro">
+    <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo|control }}
+    {{ campo.errors }}
+  </div>
+{% endif %}

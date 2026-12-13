@@ -1,0 +1,6 @@
+{
+  "crons": [
+    {"path": "/respaldos/programado/", "schedule": "0 3 * * *"},
+    {"path": "/respaldos/programado/", "schedule": "0 4 * * *"}
+  ]
+}

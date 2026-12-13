@@ -1,34 +1,43 @@
 {% extends "portal/base.html" %}
 {% block titulo %}Ingreso y cálculo{% endblock %}
 {% block contenido %}
-  <section class="panel" aria-labelledby="titulo-calculo">
-    <header class="page-head">
-      <div><h1 id="titulo-calculo">Ingreso manual y cálculo de factores</h1><p class="sub">Consulta ejemplos de los datos de ingreso y sus 29 montos.</p></div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+  <section aria-labelledby="titulo-calculo">
+    <header class="page-head d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <h1 id="titulo-calculo">Ingreso de montos y cálculo de factores</h1>
+        <p class="sub">Elige una calificación para ingresar sus 29 montos y calcular los factores, o crea una nueva. El sistema bloquea el guardado si la suma de los factores 8 al 16 supera 1,00.</p>
+      </div>
+      <a class="btn btn-primary" href="{% url 'calificacion_nueva' %}#montos"><span aria-hidden="true">+</span> Nueva calificación con montos</a>
     </header>
+    <p class="alert alert-warning">La fórmula de cálculo es provisional y está pendiente de confirmación de NUAM (D-04): factor n+7 = monto n / suma de los montos 1 a 29. Calcular no guarda; los factores se revisan y se validan al guardar.</p>
     {% include "portal/filtros_modulo.html" with ruta_filtros="calculo" %}
-    {% for ingreso in registros %}
-      <details class="summary"{% if forloop.first %} open{% endif %}>
-        <summary>{{ ingreso.instrumento }} · {{ ingreso.ejercicio }}</summary>
-        <dl class="filter-grid">
-          <div><dt>Ejercicio</dt><dd>{{ ingreso.ejercicio }}</dd></div>
-          <div><dt>Instrumento</dt><dd>{{ ingreso.instrumento }}</dd></div>
-          <div><dt>Secuencia</dt><dd>{{ ingreso.secuencia }}</dd></div>
-          <div><dt>Mercado</dt><dd>{{ ingreso.mercado }}</dd></div>
-          <div><dt>RUT inversionista ficticio</dt><dd>{{ ingreso.inversionista }}</dd></div>
-          <div><dt>Corredora</dt><dd>{{ ingreso.corredora }}</dd></div>
-        </dl>
-        <h2>Montos de ejemplo</h2>
-        <dl class="filter-grid">
-          {% for monto in ingreso.montos %}
-            <div><dt>Monto {{ forloop.counter }}</dt><dd>{{ monto }}</dd></div>
-          {% endfor %}
-        </dl>
-      </details>
-    {% empty %}
-      {% if not formulario.errors %}<p class="result-summary">No hay ejemplos de ingreso para estos filtros.</p>{% endif %}
-    {% endfor %}
-    <h2>Factores y guardado</h2>
-    <p class="alert review">Calcular factores y guardar la calificación están pendientes. La fórmula y el rango de la suma se definirán al aclarar 8–19 frente a 8–16.</p>
+    {% if registros %}
+      <p class="resumen-resultados">{{ registros|length }} {% if registros|length == 1 %}calificación{% else %}calificaciones{% endif %}</p>
+      <div class="card tabla-card">
+        <div class="table-responsive" role="region" aria-label="Calificaciones para ingresar montos" tabindex="0">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr><th scope="col">Ejercicio</th><th scope="col">Instrumento</th><th scope="col">Secuencia</th><th scope="col">Mercado</th><th scope="col">Origen</th><th scope="col">Corredora</th><th scope="col">Estado</th><th scope="col">Cálculo</th></tr>
+            </thead>
+            <tbody>
+              {% for registro in registros %}
+                <tr>
+                  <td>{{ registro.ejercicio|stringformat:"d" }}</td>
+                  <th scope="row">{{ registro.instrumento }}</th>
+                  <td>{{ registro.secuencia }}</td>
+                  <td>{{ registro.mercado }}</td>
+                  <td>{{ registro.get_origen_display }}</td>
+                  <td>{{ registro.corredora }}</td>
+                  <td><span class="badge rounded-pill estado {{ registro.estado_clase }}">{{ registro.estado_texto }}</span></td>
+                  <td><a class="link-accion" href="{% url 'calificacion_editar' registro.pk %}#montos" aria-label="Ingresar montos y calcular {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Montos y cálculo</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% elif not formulario.errors %}
+      <p class="resumen-resultados">No hay calificaciones para estos filtros.</p>
+    {% endif %}
   </section>
 {% endblock %}

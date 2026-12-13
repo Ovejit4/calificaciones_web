@@ -1,27 +1,70 @@
 {% extends "portal/base.html" %}
+{% load presentacion %}
 {% block titulo %}Bitácora de auditoría{% endblock %}
 {% block contenido %}
-  <section class="panel" aria-labelledby="titulo-bitacora">
+  <section aria-labelledby="titulo-bitacora">
     <header class="page-head">
-      <div><h1 id="titulo-bitacora">Bitácora de auditoría</h1><p class="sub">Consulta ejemplos de eventos de solo lectura.</p></div>
-      <span class="demo-label">Datos ficticios de demostración</span>
+      <h1 id="titulo-bitacora">Bitácora de auditoría</h1>
+      <p class="sub">Registro inalterable de cada creación, cambio, eliminación y carga. Si la bitácora no puede escribirse, el cambio se revierte. Filtra por fechas, acción o usuario y exporta el resultado.</p>
     </header>
     {% include "portal/filtros_modulo.html" with ruta_filtros="bitacora" boton_filtros="Filtrar" %}
-    {% if registros %}
-      <div class="table-wrap" role="region" aria-label="Eventos de demostración" tabindex="0">
-        <table>
-          <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Origen</th><th scope="col">Valor anterior</th><th scope="col">Valor nuevo</th><th scope="col">Registro</th></tr></thead>
-          <tbody>{% for evento in registros %}
-            <tr>
-              <td>{{ evento.fecha|date:"d-m-Y H:i" }}</td><td>{{ evento.usuario }} · {{ evento.usuario_id }}</td>
-              <th scope="row">{{ evento.accion }}</th><td>{{ evento.origen }}</td><td>{{ evento.anterior }}</td><td>{{ evento.nuevo }}</td><td>{{ evento.registro }}</td>
-            </tr>
-          {% endfor %}</tbody>
-        </table>
+    {% if pagina is not None %}
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <p class="resumen-resultados mb-0">{{ total }} {% if total == 1 %}evento{% else %}eventos{% endif %}</p>
+        <a class="btn btn-outline-primary" href="{% url 'bitacora_exportar' %}{% if filtros %}?{{ filtros }}{% endif %}">Exportar reporte de auditoría (CSV)</a>
       </div>
-    {% elif not formulario.errors %}
-      <p class="result-summary">No hay eventos de demostración para estos filtros.</p>
+      {% if resumen %}
+        <h2 class="seccion-titulo mt-0">Resumen por acción</h2>
+        <div class="card tabla-card mb-4">
+          <div class="table-responsive" role="region" aria-label="Resumen por acción" tabindex="0">
+            <table class="table table-hover align-middle">
+              <thead><tr><th scope="col">Acción</th><th scope="col" class="num">Eventos</th></tr></thead>
+              <tbody>{% for fila in resumen %}<tr><th scope="row">{{ fila.texto }}</th><td class="num">{{ fila.total }}</td></tr>{% endfor %}</tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+      {% if pagina.object_list %}
+        <h2 class="seccion-titulo">Eventos</h2>
+        <div class="card tabla-card">
+          <div class="table-responsive" role="region" aria-label="Eventos de la bitácora" tabindex="0">
+            <table class="table table-hover align-middle">
+              <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Origen</th><th scope="col">Valor anterior</th><th scope="col">Valor nuevo</th><th scope="col">Registro</th></tr></thead>
+              <tbody>{% for evento in pagina %}
+                <tr>
+                  <td class="text-nowrap">{{ evento.fecha_hora|date:"d-m-Y H:i:s" }}</td><td>{% if evento.usuario_id %}U-{{ evento.usuario_id|stringformat:"03d" }} {% endif %}{{ evento.autor_texto }}</td>
+                  <th scope="row">{{ evento.descripcion|default:evento.accion }}
+                    {% if evento.descripcion and evento.anterior_texto or evento.descripcion and evento.nuevo_texto %}
+                      <details class="detalle-evento">
+                        <summary>Ver detalle<span class="visually-hidden"> del evento {{ evento.pk }}</span></summary>
+                        <p class="mb-1"><small>Código: {{ evento.accion }}</small></p>
+                        {% if evento.anterior_texto %}<p class="mb-1"><small>Anterior:</small> <code>{{ evento.anterior_texto }}</code></p>{% endif %}
+                        {% if evento.nuevo_texto %}<p class="mb-0"><small>Nuevo:</small> <code>{{ evento.nuevo_texto }}</code></p>{% endif %}
+                      </details>
+                    {% endif %}
+                  </th>
+                  <td>{{ evento.origen }}</td>
+                  {% if evento.cambios|es_texto %}
+                    <td colspan="2">{{ evento.cambios }}</td>
+                  {% elif evento.cambios %}
+                    <td><ul class="lista-cambios">{% for cambio in evento.cambios %}<li>{% if evento.cambios|length > 1 and cambio.campo %}<small>{{ cambio.campo }}:</small> {% endif %}{{ cambio.anterior|default_if_none:"—"|default:"—" }}</li>{% endfor %}</ul></td>
+                    <td><ul class="lista-cambios">{% for cambio in evento.cambios %}<li>{% if evento.cambios|length > 1 and cambio.campo %}<small>{{ cambio.campo }}:</small> {% endif %}{{ cambio.nuevo|default_if_none:"—"|default:"—" }}</li>{% endfor %}</ul></td>
+                  {% elif not evento.descripcion %}
+                    <td><code>{{ evento.anterior_texto|default:"—" }}</code></td><td><code>{{ evento.nuevo_texto|default:"—" }}</code></td>
+                  {% else %}
+                    <td>—</td><td>—</td>
+                  {% endif %}
+                  <td>{% if evento.calificacion_id %}#{{ evento.calificacion_id }}{% else %}—{% endif %}</td>
+                </tr>
+              {% endfor %}</tbody>
+            </table>
+          </div>
+        </div>
+        {% if pagina.has_other_pages %}{% include "portal/_paginacion.html" %}{% endif %}
+      {% else %}
+        <p class="resumen-resultados">No hay eventos para estos filtros.</p>
+      {% endif %}
     {% endif %}
-    <p class="muted">La consulta de eventos reales y la acción Exportar requieren integración.</p>
+    <p class="text-body-secondary small mt-3 mb-0">Solo lectura: nadie, ni el administrador, puede editar ni borrar estas filas.</p>
   </section>
 {% endblock %}

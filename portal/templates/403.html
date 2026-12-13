@@ -1,0 +1,4 @@
+{% extends "portal/error.html" %}
+{% block titulo %}403 Prohibido{% endblock %}
+{% block encabezado %}403 Prohibido{% endblock %}
+{% block detalle %}{% if exception %}{{ exception }}{% else %}Acceso denegado: su perfil no tiene permiso para ver esta pantalla.{% endif %}{% endblock %}

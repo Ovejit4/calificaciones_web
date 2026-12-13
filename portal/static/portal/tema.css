@@ -1,0 +1,907 @@
+/* Tema visual NUAM sobre Bootstrap 5.3 (informe, secciones 4.5 a 4.10).
+   Se carga DESPUÉS de vendor/bootstrap/bootstrap.min.css y es el único lugar
+   con colores: define la paleta (--color-*), la traduce a las variables de
+   Bootstrap (--bs-*) y ajusta los componentes que Bootstrap compila con
+   colores fijos (botones, foco, paginación, barra de progreso, tablas).
+   El modo oscuro usa el mecanismo nativo de Bootstrap: data-bs-theme="dark"
+   en <html>; aquí solo se redefinen las variables bajo [data-bs-theme=dark]. */
+
+/* ===================== Paleta clara ===================== */
+:root,
+[data-bs-theme=light] {
+  color-scheme: light;
+
+  /* Neutros */
+  --color-fondo: #F5F7FB;            /* Gris nube: fondo general */
+  --color-panel: #FFFFFF;            /* Blanco: menú, tarjetas, tablas, campos */
+  --color-panel-suave: #EFF2F8;      /* Solo encabezados de tabla (solo lectura usa --color-fondo) */
+  --color-hover: #F5F7FB;            /* Hover de menú y filas */
+  --color-texto: #0B1530;            /* Azul noche */
+  --color-texto-secundario: #3E4B63; /* Gris pizarra */
+  --color-borde-campo: #6B778C;      /* Gris acero: bordes de 2 px de campos y filtros */
+  --color-borde: #D9E0EC;            /* Gris perla: bordes de paneles y separadores */
+
+  /* Acento */
+  --color-acento: #3B2BA8;           /* Violeta índigo */
+  --color-acento-hover: #2E2189;     /* Violeta profundo */
+  --color-texto-sobre-acento: #FFFFFF;
+  --color-enlace: #2E2189;
+  --color-activo-fondo: #ECE9FF;     /* Lavanda: opción activa, avisos informativos */
+  --color-activo-texto: #2E2189;
+  --color-info-texto: #0B1530;
+  --color-foco: #3B2BA8;
+  --color-desactivado-fondo: #9D93D9;
+  --color-desactivado-texto: #FFFFFF;
+
+  /* Estados (texto oscuro sobre fondo claro) */
+  --color-exito-texto: #0A5C3E;
+  --color-exito-fondo: #DCF5E9;
+  --color-aviso-texto: #6A3E00;
+  --color-aviso-fondo: #FFF0D2;
+  --color-error-texto: #8A1230;
+  --color-error-fondo: #FDE4EA;
+  --color-neutro-texto: #3E4B63;
+  --color-neutro-fondo: #FFFFFF;
+  --color-peligro: #A3173A;          /* Carmín: botón destructivo */
+  --color-peligro-hover: #8A1230;
+  --color-texto-sobre-peligro: #FFFFFF;
+  --color-progreso-fondo: #E6EAF2;
+  --color-suma-fondo: #F3F1FF;       /* Lavanda tenue: factores 8 al 16 */
+
+  /* Medidas y tipografía */
+  --fuente: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radio: 12px;
+  --radio-sm: 8px;
+  --alto-control: 48px;
+  --alto-enlace: 44px;
+  --sombra: 0 1px 2px rgba(11, 21, 48, 0.04);
+
+  /* ---- Variables de Bootstrap ---- */
+  --bs-body-font-family: var(--fuente);
+  --bs-body-font-size: 1rem;
+  --bs-body-line-height: 1.5;
+  --bs-body-bg: #F5F7FB;
+  --bs-body-bg-rgb: 245, 247, 251;
+  --bs-body-color: #0B1530;
+  --bs-body-color-rgb: 11, 21, 48;
+  --bs-emphasis-color: #0B1530;
+  --bs-emphasis-color-rgb: 11, 21, 48;
+  --bs-heading-color: #0B1530;
+  --bs-secondary-color: #3E4B63;
+  --bs-secondary-color-rgb: 62, 75, 99;
+  --bs-secondary-bg: #EFF2F8;
+  --bs-secondary-bg-rgb: 239, 242, 248;
+  --bs-tertiary-color: #3E4B63;
+  --bs-tertiary-color-rgb: 62, 75, 99;
+  --bs-tertiary-bg: #F5F7FB;
+  --bs-tertiary-bg-rgb: 245, 247, 251;
+  --bs-border-color: #D9E0EC;
+  --bs-border-color-translucent: rgba(11, 21, 48, 0.12);
+  --bs-border-radius: 0.5rem;
+  --bs-border-radius-sm: 0.375rem;
+  --bs-border-radius-lg: 0.75rem;
+  --bs-box-shadow-sm: 0 1px 2px rgba(11, 21, 48, 0.04);
+
+  --bs-primary: #3B2BA8;
+  --bs-primary-rgb: 59, 43, 168;
+  --bs-primary-text-emphasis: #2E2189;
+  --bs-primary-bg-subtle: #ECE9FF;
+  --bs-primary-border-subtle: #C9C0FF;
+  --bs-link-color: #2E2189;
+  --bs-link-color-rgb: 46, 33, 137;
+  --bs-link-hover-color: #3B2BA8;
+  --bs-link-hover-color-rgb: 59, 43, 168;
+
+  --bs-success: #0A5C3E;
+  --bs-success-rgb: 10, 92, 62;
+  --bs-success-text-emphasis: #0A5C3E;
+  --bs-success-bg-subtle: #DCF5E9;
+  --bs-success-border-subtle: #0A5C3E;
+  --bs-warning: #6A3E00;
+  --bs-warning-rgb: 106, 62, 0;
+  --bs-warning-text-emphasis: #6A3E00;
+  --bs-warning-bg-subtle: #FFF0D2;
+  --bs-warning-border-subtle: #6A3E00;
+  --bs-danger: #A3173A;
+  --bs-danger-rgb: 163, 23, 58;
+  --bs-danger-text-emphasis: #8A1230;
+  --bs-danger-bg-subtle: #FDE4EA;
+  --bs-danger-border-subtle: #8A1230;
+  --bs-info: #3B2BA8;
+  --bs-info-rgb: 59, 43, 168;
+  --bs-info-text-emphasis: #0B1530;
+  --bs-info-bg-subtle: #ECE9FF;
+  --bs-info-border-subtle: #3B2BA8;
+
+  --bs-focus-ring-width: 3px;
+  --bs-focus-ring-opacity: 1;
+  --bs-focus-ring-color: #3B2BA8;
+  --bs-form-invalid-color: #8A1230;
+  --bs-form-invalid-border-color: #8A1230;
+  --bs-form-valid-color: #0A5C3E;
+  --bs-form-valid-border-color: #0A5C3E;
+}
+
+/* ===================== Paleta oscura ===================== */
+[data-bs-theme=dark] {
+  color-scheme: dark;
+
+  --color-fondo: #0F1424;
+  --color-panel: #171E33;
+  --color-panel-suave: #1E2740;
+  --color-hover: #1E2740;
+  --color-texto: #E8ECF6;
+  --color-texto-secundario: #AEB8CC;
+  --color-borde-campo: #7D89A3;
+  --color-borde: #2C3652;
+
+  --color-acento: #9C8CFF;
+  --color-acento-hover: #B9AEFF;
+  --color-texto-sobre-acento: #0F1424;
+  --color-enlace: #B9AEFF;
+  --color-activo-fondo: #2A2458;
+  --color-activo-texto: #C9C0FF;
+  --color-info-texto: #E8ECF6;
+  --color-foco: #9C8CFF;
+  --color-desactivado-fondo: #4A4380;
+  --color-desactivado-texto: #E8ECF6;
+
+  --color-exito-texto: #8EE6BF;
+  --color-exito-fondo: #0E3A2B;
+  --color-aviso-texto: #FFD38A;
+  --color-aviso-fondo: #3F2C08;
+  --color-error-texto: #FFAEC0;
+  --color-error-fondo: #4A1422;
+  --color-neutro-texto: #AEB8CC;
+  --color-neutro-fondo: #171E33;
+  --color-peligro: #FF8FA8;
+  --color-peligro-hover: #FFB3C4;
+  --color-texto-sobre-peligro: #1A0710;
+  --color-progreso-fondo: #2C3652;
+  --color-suma-fondo: #211D42;
+
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  --bs-body-bg: #0F1424;
+  --bs-body-bg-rgb: 15, 20, 36;
+  --bs-body-color: #E8ECF6;
+  --bs-body-color-rgb: 232, 236, 246;
+  --bs-emphasis-color: #E8ECF6;
+  --bs-emphasis-color-rgb: 232, 236, 246;
+  --bs-heading-color: #E8ECF6;
+  --bs-secondary-color: #AEB8CC;
+  --bs-secondary-color-rgb: 174, 184, 204;
+  --bs-secondary-bg: #1E2740;
+  --bs-secondary-bg-rgb: 30, 39, 64;
+  --bs-tertiary-color: #AEB8CC;
+  --bs-tertiary-color-rgb: 174, 184, 204;
+  --bs-tertiary-bg: #171E33;
+  --bs-tertiary-bg-rgb: 23, 30, 51;
+  --bs-border-color: #2C3652;
+  --bs-border-color-translucent: rgba(232, 236, 246, 0.15);
+  --bs-box-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  --bs-primary: #9C8CFF;
+  --bs-primary-rgb: 156, 140, 255;
+  --bs-primary-text-emphasis: #C9C0FF;
+  --bs-primary-bg-subtle: #2A2458;
+  --bs-primary-border-subtle: #9C8CFF;
+  --bs-link-color: #B9AEFF;
+  --bs-link-color-rgb: 185, 174, 255;
+  --bs-link-hover-color: #D6CFFF;
+  --bs-link-hover-color-rgb: 214, 207, 255;
+
+  --bs-success: #8EE6BF;
+  --bs-success-rgb: 142, 230, 191;
+  --bs-success-text-emphasis: #8EE6BF;
+  --bs-success-bg-subtle: #0E3A2B;
+  --bs-success-border-subtle: #8EE6BF;
+  --bs-warning: #FFD38A;
+  --bs-warning-rgb: 255, 211, 138;
+  --bs-warning-text-emphasis: #FFD38A;
+  --bs-warning-bg-subtle: #3F2C08;
+  --bs-warning-border-subtle: #FFD38A;
+  --bs-danger: #FF8FA8;
+  --bs-danger-rgb: 255, 143, 168;
+  --bs-danger-text-emphasis: #FFAEC0;
+  --bs-danger-bg-subtle: #4A1422;
+  --bs-danger-border-subtle: #FFAEC0;
+  --bs-info: #9C8CFF;
+  --bs-info-rgb: 156, 140, 255;
+  --bs-info-text-emphasis: #E8ECF6;
+  --bs-info-bg-subtle: #2A2458;
+  --bs-info-border-subtle: #9C8CFF;
+
+  --bs-focus-ring-color: #9C8CFF;
+  --bs-form-invalid-color: #FFAEC0;
+  --bs-form-invalid-border-color: #FFAEC0;
+  --bs-form-valid-color: #8EE6BF;
+  --bs-form-valid-border-color: #8EE6BF;
+}
+
+/* ===================== Base ===================== */
+html,
+body {
+  background-color: var(--color-fondo);
+}
+
+body {
+  font-family: var(--fuente);
+  color: var(--color-texto);
+}
+
+a {
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+h1, h2, h3, .h1, .h2, .h3 {
+  color: var(--color-texto);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h2, .h2 {
+  font-size: 1.25rem;
+}
+
+h3, .h3 {
+  font-size: 1.0625rem;
+}
+
+code {
+  color: inherit;
+  font-size: 0.875rem;
+  word-break: break-all;
+}
+
+small, .small {
+  font-size: 0.875rem;
+}
+
+.text-body-secondary {
+  color: var(--color-texto-secundario) !important;
+}
+
+/* Foco visible de 3 px en violeta para todo elemento enfocable. */
+:focus-visible,
+.btn:focus-visible,
+.btn-check:focus-visible + .btn,
+.page-link:focus-visible,
+.btn-close:focus-visible,
+.nav-link:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* ===================== Encabezado de página ===================== */
+.page-head {
+  margin-bottom: 1.5rem;
+}
+
+.page-head h1 {
+  margin: 0;
+  font-size: 1.875rem;     /* 30 px */
+  line-height: 1.2;
+}
+
+.page-head .sub {
+  max-width: 70ch;
+  margin: 0.5rem 0 0;
+  color: var(--color-texto-secundario);
+  font-size: 1rem;
+}
+
+.seccion-titulo {
+  margin: 1.75rem 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+/* ===================== Tarjetas ===================== */
+.card {
+  --bs-card-bg: var(--color-panel);
+  --bs-card-color: var(--color-texto);
+  --bs-card-border-color: var(--color-borde);
+  --bs-card-border-radius: var(--radio);
+  --bs-card-inner-border-radius: calc(var(--radio) - 1px);
+  --bs-card-cap-bg: var(--color-panel-suave);
+  --bs-card-spacer-y: 1.5rem;
+  --bs-card-spacer-x: 1.5rem;
+  box-shadow: var(--sombra);
+}
+
+.card + .card,
+.card + .alert,
+.alert + .card {
+  margin-top: 1rem;
+}
+
+.card-titulo {
+  margin: 0 0 1rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* ===================== Botones (alto mínimo 48 px) ===================== */
+.btn {
+  --bs-btn-padding-x: 1.25rem;
+  --bs-btn-padding-y: 0.65rem;
+  --bs-btn-font-family: var(--fuente);
+  --bs-btn-font-size: 1rem;
+  --bs-btn-font-weight: 600;
+  --bs-btn-line-height: 1.2;
+  --bs-btn-border-width: 2px;
+  --bs-btn-border-radius: var(--radio-sm);
+  --bs-btn-disabled-opacity: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--alto-control);
+}
+
+.btn-primary {
+  --bs-btn-color: var(--color-texto-sobre-acento);
+  --bs-btn-bg: var(--color-acento);
+  --bs-btn-border-color: var(--color-acento);
+  --bs-btn-hover-color: var(--color-texto-sobre-acento);
+  --bs-btn-hover-bg: var(--color-acento-hover);
+  --bs-btn-hover-border-color: var(--color-acento-hover);
+  --bs-btn-active-color: var(--color-texto-sobre-acento);
+  --bs-btn-active-bg: var(--color-acento-hover);
+  --bs-btn-active-border-color: var(--color-acento-hover);
+  --bs-btn-disabled-color: var(--color-desactivado-texto);
+  --bs-btn-disabled-bg: var(--color-desactivado-fondo);
+  --bs-btn-disabled-border-color: var(--color-desactivado-fondo);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--color-enlace);
+  --bs-btn-bg: var(--color-panel);
+  --bs-btn-border-color: var(--color-acento);
+  --bs-btn-hover-color: var(--color-activo-texto);
+  --bs-btn-hover-bg: var(--color-activo-fondo);
+  --bs-btn-hover-border-color: var(--color-acento);
+  --bs-btn-active-color: var(--color-activo-texto);
+  --bs-btn-active-bg: var(--color-activo-fondo);
+  --bs-btn-active-border-color: var(--color-acento);
+  --bs-btn-disabled-color: var(--color-texto-secundario);
+  --bs-btn-disabled-bg: var(--color-panel);
+  --bs-btn-disabled-border-color: var(--color-borde);
+}
+
+.btn-danger {
+  --bs-btn-color: var(--color-texto-sobre-peligro);
+  --bs-btn-bg: var(--color-peligro);
+  --bs-btn-border-color: var(--color-peligro);
+  --bs-btn-hover-color: var(--color-texto-sobre-peligro);
+  --bs-btn-hover-bg: var(--color-peligro-hover);
+  --bs-btn-hover-border-color: var(--color-peligro-hover);
+  --bs-btn-active-color: var(--color-texto-sobre-peligro);
+  --bs-btn-active-bg: var(--color-peligro-hover);
+  --bs-btn-active-border-color: var(--color-peligro-hover);
+}
+
+/* Acción de tabla: enlace subrayado en negrita (también para botones POST). */
+.btn-accion,
+.link-accion {
+  color: var(--color-enlace);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+.btn.btn-accion {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: 0;
+  --bs-btn-border-width: 0;
+  --bs-btn-color: var(--color-enlace);
+  --bs-btn-hover-color: var(--color-acento);
+  --bs-btn-active-color: var(--color-acento);
+  --bs-btn-font-weight: 600;
+  min-height: var(--alto-enlace);
+  text-decoration: underline;
+}
+
+.link-accion {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alto-enlace);
+}
+
+.btn-accion:hover,
+.link-accion:hover {
+  text-decoration-thickness: 2px;
+}
+
+.acciones-tabla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 1.25rem;
+}
+
+.acciones-tabla form {
+  margin: 0;
+}
+
+/* ===================== Campos (48 px, borde gris acero de 2 px) ===================== */
+.form-label {
+  margin-bottom: 0.4rem;
+  color: var(--color-texto);
+  font-size: 1rem;            /* 16 px; 14 px queda solo para etiquetas de estado */
+  font-weight: 600;
+}
+
+.form-control,
+.form-select {
+  min-height: var(--alto-control);
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--color-borde-campo);
+  border-radius: var(--radio-sm);
+  background-color: var(--color-panel);
+  color: var(--color-texto);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.form-select {
+  padding-right: 2.5rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--color-foco);
+  background-color: var(--color-panel);
+  color: var(--color-texto);
+  box-shadow: none;
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+.form-control::placeholder {
+  color: var(--color-texto-secundario);
+}
+
+/* Solo lectura y deshabilitados: gris nube (#F5F7FB) y texto secundario. */
+.form-control:disabled,
+.form-select:disabled,
+.form-control[readonly] {
+  background-color: var(--color-fondo);
+  border-color: var(--color-borde);
+  color: var(--color-texto-secundario);
+}
+
+.form-control[aria-invalid="true"],
+.form-select[aria-invalid="true"] {
+  border-color: var(--color-error-texto);
+  background-color: var(--color-error-fondo);
+}
+
+.form-check-input {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0;
+  border: 2px solid var(--color-borde-campo);
+  background-color: var(--color-panel);
+}
+
+.form-check-input:checked {
+  border-color: var(--color-acento);
+  background-color: var(--color-acento);
+}
+
+.form-check-input:focus {
+  border-color: var(--color-foco);
+  box-shadow: none;
+}
+
+[data-bs-theme=dark] .form-check-input:checked[type=checkbox] {
+  --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%230F1424' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+}
+
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--alto-control);
+  padding-left: 0;
+}
+
+.form-check .form-check-input {
+  float: none;
+  margin-left: 0;
+}
+
+.solo-lectura {
+  display: flex;
+  align-items: center;
+  min-height: var(--alto-control);
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--color-borde);
+  border-radius: var(--radio-sm);
+  background: var(--color-fondo);
+  color: var(--color-texto-secundario);
+}
+
+/* Errores de Django bajo cada campo. */
+.errorlist {
+  margin: 0.35rem 0 0;
+  padding-left: 0;
+  list-style: none;
+  color: var(--color-error-texto);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.alert .errorlist {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* ===================== Filtros segmentados (44 px) ===================== */
+.filtro-segmentado {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filtro-segmentado legend {
+  float: left;
+  width: auto;
+  margin: 0 0.75rem 0 0;
+  padding: 0;
+  color: var(--color-texto);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: var(--alto-enlace);
+}
+
+/* Reboot de Bootstrap limpia el float de la leyenda; aquí va a la izquierda. */
+.filtro-segmentado legend + * {
+  clear: none;
+}
+
+.segmentos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.btn.btn-segmento {
+  --bs-btn-padding-x: 1.25rem;
+  --bs-btn-padding-y: 0.45rem;
+  --bs-btn-font-weight: 500;
+  --bs-btn-color: var(--color-texto);
+  --bs-btn-bg: var(--color-panel);
+  --bs-btn-border-color: var(--color-borde-campo);
+  --bs-btn-border-radius: 999px;
+  --bs-btn-hover-color: var(--color-texto);
+  --bs-btn-hover-bg: var(--color-hover);
+  --bs-btn-hover-border-color: var(--color-borde-campo);
+  --bs-btn-active-color: var(--color-texto-sobre-acento);
+  --bs-btn-active-bg: var(--color-acento);
+  --bs-btn-active-border-color: var(--color-acento);
+  min-height: var(--alto-enlace);
+}
+
+.btn-check:checked + .btn.btn-segmento {
+  font-weight: 600;
+}
+
+/* ===================== Tablas ===================== */
+.tabla-card {
+  overflow: hidden;
+}
+
+.table {
+  --bs-table-bg: var(--color-panel);
+  --bs-table-color: var(--color-texto);
+  --bs-table-border-color: var(--color-borde);
+  --bs-table-hover-bg: var(--color-hover);
+  --bs-table-hover-color: var(--color-texto);
+  --bs-table-striped-bg: var(--color-hover);
+  --bs-table-striped-color: var(--color-texto);
+  margin-bottom: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.table > :not(caption) > * > * {
+  padding: 0.85rem 1rem;
+}
+
+.table > thead {
+  --bs-table-bg: var(--color-panel-suave);
+}
+
+.table > thead th {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table > tbody th {
+  font-weight: 400;
+}
+
+.table > tbody > tr:last-child > * {
+  border-bottom-width: 0;
+}
+
+.table td small,
+.table th small {
+  color: var(--color-texto-secundario);
+}
+
+.table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.table > tbody > tr.fila-error > * {
+  --bs-table-bg-type: var(--color-error-fondo);
+}
+
+.table-responsive:focus-visible {
+  outline-offset: -3px;
+}
+
+.resumen-resultados {
+  margin: 0 0 0.75rem;
+  color: var(--color-texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===================== Estados (badge rounded-pill) ===================== */
+.badge.estado {
+  --bs-badge-padding-x: 0.75rem;
+  --bs-badge-padding-y: 0.3rem;
+  --bs-badge-font-size: 0.875rem;
+  --bs-badge-font-weight: 600;
+  --bs-badge-color: var(--color-neutro-texto);
+  border: 1px solid var(--color-borde-campo);
+  background-color: var(--color-neutro-fondo);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.badge.estado.success {
+  --bs-badge-color: var(--color-exito-texto);
+  border-color: var(--color-exito-texto);
+  background-color: var(--color-exito-fondo);
+}
+
+.badge.estado.review {
+  --bs-badge-color: var(--color-aviso-texto);
+  border-color: var(--color-aviso-texto);
+  background-color: var(--color-aviso-fondo);
+}
+
+.badge.estado.error {
+  --bs-badge-color: var(--color-error-texto);
+  border-color: var(--color-error-texto);
+  background-color: var(--color-error-fondo);
+}
+
+/* Contadores del menú: badge violeta. */
+.badge.contador {
+  --bs-badge-padding-x: 0.6rem;
+  --bs-badge-padding-y: 0.3rem;
+  --bs-badge-font-size: 0.875rem;
+  --bs-badge-font-weight: 700;
+  --bs-badge-color: var(--color-texto-sobre-acento);
+  background-color: var(--color-acento);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===================== Avisos (barra izquierda de 4 px) ===================== */
+.alert {
+  --bs-alert-padding-x: 1.5rem;
+  --bs-alert-padding-y: 1rem;
+  --bs-alert-border-radius: var(--radio-sm);
+  --bs-alert-margin-bottom: 1rem;
+  --bs-alert-border-color: transparent;
+  --alerta-barra: var(--color-acento);
+  border-width: 0;
+  border-left: 4px solid var(--alerta-barra);
+}
+
+.alert p:last-child,
+.alert ul:last-child {
+  margin-bottom: 0;
+}
+
+.alert ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.alert a,
+.alert .alert-link {
+  color: inherit;
+  font-weight: 700;
+}
+
+.alert-info {
+  --bs-alert-color: var(--color-info-texto);
+  --bs-alert-bg: var(--color-activo-fondo);
+  --alerta-barra: var(--color-acento);
+}
+
+.alert-success {
+  --bs-alert-color: var(--color-exito-texto);
+  --bs-alert-bg: var(--color-exito-fondo);
+  --alerta-barra: var(--color-exito-texto);
+}
+
+.alert-warning {
+  --bs-alert-color: var(--color-aviso-texto);
+  --bs-alert-bg: var(--color-aviso-fondo);
+  --alerta-barra: var(--color-aviso-texto);
+}
+
+.alert-danger {
+  --bs-alert-color: var(--color-error-texto);
+  --bs-alert-bg: var(--color-error-fondo);
+  --alerta-barra: var(--color-error-texto);
+}
+
+/* ===================== Paginación ===================== */
+.pagination {
+  --bs-pagination-padding-x: 1rem;
+  --bs-pagination-padding-y: 0.6rem;
+  --bs-pagination-font-size: 1rem;
+  --bs-pagination-color: var(--color-enlace);
+  --bs-pagination-bg: var(--color-panel);
+  --bs-pagination-border-width: 2px;
+  --bs-pagination-border-color: var(--color-borde-campo);
+  --bs-pagination-border-radius: var(--radio-sm);
+  --bs-pagination-hover-color: var(--color-activo-texto);
+  --bs-pagination-hover-bg: var(--color-activo-fondo);
+  --bs-pagination-hover-border-color: var(--color-acento);
+  --bs-pagination-focus-color: var(--color-activo-texto);
+  --bs-pagination-focus-bg: var(--color-activo-fondo);
+  --bs-pagination-focus-box-shadow: none;
+  --bs-pagination-active-color: var(--color-texto-sobre-acento);
+  --bs-pagination-active-bg: var(--color-acento);
+  --bs-pagination-active-border-color: var(--color-acento);
+  --bs-pagination-disabled-color: var(--color-texto-secundario);
+  --bs-pagination-disabled-bg: var(--color-panel-suave);
+  --bs-pagination-disabled-border-color: var(--color-borde);
+  margin: 1rem 0 0;
+}
+
+.page-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--alto-enlace);
+  font-weight: 600;
+}
+
+/* ===================== Barra de progreso ===================== */
+.progress {
+  --bs-progress-height: 0.6rem;
+  --bs-progress-bg: var(--color-progreso-fondo);
+  --bs-progress-border-radius: 999px;
+  --bs-progress-bar-bg: var(--color-exito-texto);
+}
+
+/* ===================== Offcanvas, modales y menús desplegables ===================== */
+.offcanvas,
+.offcanvas-lg {
+  --bs-offcanvas-bg: var(--color-panel);
+  --bs-offcanvas-color: var(--color-texto);
+  --bs-offcanvas-border-color: var(--color-borde);
+  --bs-offcanvas-width: 288px;
+}
+
+.modal {
+  --bs-modal-bg: var(--color-panel);
+  --bs-modal-color: var(--color-texto);
+  --bs-modal-border-color: var(--color-borde);
+  --bs-modal-border-radius: var(--radio);
+}
+
+.dropdown-menu {
+  --bs-dropdown-bg: var(--color-panel);
+  --bs-dropdown-color: var(--color-texto);
+  --bs-dropdown-border-color: var(--color-borde);
+  --bs-dropdown-link-color: var(--color-texto);
+  --bs-dropdown-link-hover-bg: var(--color-hover);
+  --bs-dropdown-link-active-bg: var(--color-acento);
+  --bs-dropdown-link-active-color: var(--color-texto-sobre-acento);
+}
+
+.btn-close {
+  --bs-btn-close-opacity: 1;
+  --bs-btn-close-focus-shadow: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0.75rem;
+}
+
+[data-bs-theme=dark] .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+/* ===================== Botón de modo oscuro ===================== */
+.boton-tema {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--alto-enlace);
+  padding: 0.4rem 0.85rem;
+  border: 2px solid var(--color-borde);
+  border-radius: 999px;
+  background: var(--color-panel);
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.boton-tema:hover {
+  border-color: var(--color-borde-campo);
+  background: var(--color-hover);
+}
+
+.boton-tema svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+}
+
+/* En la barra superior el botón es solo ícono; el texto queda para lectores de pantalla. */
+.top .boton-tema {
+  width: var(--alto-enlace);
+  padding: 0;
+}
+
+.top .boton-tema .boton-tema-texto,
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* En modo claro se ofrece la luna (pasar a oscuro); en oscuro, el sol. */
+.boton-tema .icono-sol,
+[data-bs-theme=dark] .boton-tema .icono-luna {
+  display: none;
+}
+
+[data-bs-theme=dark] .boton-tema .icono-sol {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

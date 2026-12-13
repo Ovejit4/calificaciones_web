@@ -1,0 +1,28 @@
+{% extends "portal/base.html" %}
+{% block titulo %}Eliminar corredora{% endblock %}
+{% block contenido %}
+  <section aria-labelledby="titulo-eliminar">
+    <header class="page-head">
+      <h1 id="titulo-eliminar">Eliminar corredora</h1>
+      <p class="sub">Solo se puede eliminar una corredora sin usuarios ni calificaciones. Queda registrado en la bitácora.</p>
+    </header>
+    {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <dl class="resumen">
+          <dt>Razón social</dt><dd>{{ corredora.razon_social }}</dd>
+          <dt>RUT</dt><dd>{{ corredora.rut }}</dd>
+          <dt>Mercado</dt><dd>{{ corredora.mercado }}</dd>
+        </dl>
+      </div>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <p>¿Confirmas que deseas eliminar esta corredora?</p>
+      <div class="d-flex flex-wrap gap-2">
+        {% if not error %}<button class="btn btn-danger" type="submit">Confirmar eliminación</button>{% endif %}
+        <a class="btn btn-outline-primary" href="{% url 'corredoras' %}">Volver a corredoras</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
