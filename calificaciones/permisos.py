@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 # Páginas que se pueden ver sin iniciar sesión.
 # respaldo_programado lo llama Vercel Cron: la vista exige Bearer CRON_SECRET.
-PUBLICAS = {"acceso", "ingresar", "salir", "respaldo_programado", "definir_clave"}
+PUBLICAS = {"acceso", "ingresar", "salir", "respaldo_programado", "definir_clave", "salud"}
 
 # Textos del proyecto 1 para el 403; la plantilla 403.html muestra el mensaje
 # de la excepción ({{ exception }}).

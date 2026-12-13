@@ -9,7 +9,7 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, OuterRef, Prefetch, ProtectedError
+from django.db.models import Exists, OuterRef, Prefetch, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
@@ -45,25 +45,53 @@ POR_PAGINA = 50
 ORIGEN_BOLSA = "BOLSA"
 
 
-def calificaciones_visibles(usuario):
-    """Calificaciones que el usuario puede ver.
+# Roles que pueden ver las versiones privadas de un Corredor (aparte de su dueño).
+# Decisión conservadora (mínimo privilegio) pendiente de confirmar con el docente:
+# Analista y Auditor trabajan sobre lo compartido y no ven personalizaciones ajenas.
+ROLES_VEN_PRIVADAS = frozenset({"ADMIN"})
+# Roles que pueden modificar una versión privada ajena (acceso administrativo).
+ROLES_EDITAN_PRIVADAS = frozenset({"ADMIN"})
 
-    - Corredor: solo las de su corredora. Admin, Analista y Auditor: todas
-      (regla vigente mientras D-05 siga abierta).
-    - RF-12: si hay versión CORREDOR y BOLSA de la misma clave, solo se
-      muestra la CORREDOR.
-    """
-    registros = CalificacionTributaria.objects.all()
-    if usuario.rol == "CORREDOR":
-        registros = registros.filter(corredora_id=usuario.corredora_id)
-    version_corredor = CalificacionTributaria.objects.filter(
-        origen="CORREDOR",
+
+def _misma_clave(*, solo_compartidas=False, propietario=None, origen_fijo=None):
+    """Registros que comparten la clave de negocio (sin origen) con el de la fila externa."""
+    consulta = CalificacionTributaria.objects.filter(
         corredora=OuterRef("corredora"),
         ejercicio=OuterRef("ejercicio"),
         mercado=OuterRef("mercado"),
         instrumento=OuterRef("instrumento"),
         secuencia=OuterRef("secuencia"),
     )
+    if origen_fijo:
+        consulta = consulta.filter(origen=origen_fijo)
+    if solo_compartidas:
+        consulta = consulta.filter(propietario__isnull=True)
+    if propietario is not None:
+        consulta = consulta.filter(propietario=propietario)
+    return consulta
+
+
+def calificaciones_visibles(usuario):
+    """Calificaciones que el usuario puede ver (aislamiento por usuario).
+
+    - Corredor: de su corredora, y solo lo compartido (base de la Bolsa y
+      registros de Admin/Analista/CSV) más SUS versiones privadas. Una versión
+      privada propia reemplaza a la compartida de la misma clave. Nunca ve las
+      privadas de otro Corredor, ni de su misma corredora.
+    - Administrador: todo. Analista y Auditor: todo lo compartido (ROLES_VEN_PRIVADAS).
+    - RF-12: si hay versión CORREDOR compartida y BOLSA de la misma clave, solo
+      se muestra la CORREDOR.
+    """
+    registros = CalificacionTributaria.objects.all()
+    if usuario.rol == "CORREDOR":
+        registros = registros.filter(corredora_id=usuario.corredora_id).filter(
+            Q(propietario=usuario) | Q(propietario__isnull=True)
+        ).exclude(
+            Exists(_misma_clave(propietario=usuario)), propietario__isnull=True,
+        )
+    elif usuario.rol not in ROLES_VEN_PRIVADAS:
+        registros = registros.filter(propietario__isnull=True)
+    version_corredor = _misma_clave(solo_compartidas=True, origen_fijo="CORREDOR")
     return registros.exclude(Exists(version_corredor), origen="BOLSA")
 
 
@@ -87,12 +115,27 @@ def conteos_por_estado(usuario):
     return registros.count(), conteos
 
 
+def puede_modificar(usuario, calificacion):
+    """Una versión privada solo la modifica su dueño (o el Administrador); un
+    registro compartido, cualquier rol con escritura (el Corredor lo personaliza
+    creando su versión, no lo modifica)."""
+    if calificacion.propietario_id is None:
+        return usuario.rol != "CORREDOR"
+    return calificacion.propietario_id == usuario.pk or usuario.rol in ROLES_EDITAN_PRIVADAS
+
+
 def obtener_autorizada(request, pk, pagina):
-    """Devuelve la calificación si el usuario puede operar sobre ella.
-    Un Corredor que pide una de otra corredora recibe 403 y queda registrado (RF-11)."""
+    """Devuelve la calificación si el usuario puede acceder a ella.
+
+    Un Corredor que pide una de otra corredora, o una versión privada de otra
+    persona, recibe 403 y queda registrado (RF-11). Quien no puede ver las
+    privadas de otros (Analista, Auditor) recibe 403 igual. La verificación usa
+    la identidad de la sesión, nunca datos enviados por el cliente."""
     calificacion = get_object_or_404(CalificacionTributaria.objects.select_related("corredora"), pk=pk)
     usuario = request.usuario
-    if usuario.rol == "CORREDOR" and calificacion.corredora_id != usuario.corredora_id:
+    ajena = usuario.rol == "CORREDOR" and calificacion.corredora_id != usuario.corredora_id
+    privada_ajena = calificacion.propietario_id not in (None, usuario.pk) and usuario.rol not in ROLES_VEN_PRIVADAS
+    if ajena or privada_ajena:
         registrar_acceso_denegado(request, usuario, pagina)
         raise PermissionDenied(MENSAJE_403_REGISTRO)
     return calificacion
@@ -123,6 +166,9 @@ def calificaciones(request):
             registro.estado_texto = texto_estado(registro.estado)
             registro.estado_clase = clase_estado(registro.estado)
             registro.es_bolsa = registro.origen == ORIGEN_BOLSA
+            # Un Corredor no modifica lo compartido: crea su versión privada.
+            registro.crear_version = registro.es_bolsa or (usuario.rol == "CORREDOR" and registro.propietario_id is None)
+            registro.es_privada = registro.propietario_id is not None
     filtros = request.GET.copy()
     for clave in ("pagina", "aviso"):
         filtros.pop(clave, None)
@@ -146,8 +192,11 @@ def _guardar(request, formulario, calificacion, aviso, factores=None, referencia
     para valor_nuevo de la bitácora."""
     usuario = request.usuario
     if usuario.rol == "CORREDOR":
-        # La corredora nunca viene del formulario para el Corredor.
+        # La corredora y el dueño nunca vienen del formulario para el Corredor:
+        # su alta o su modificación es siempre una versión privada suya.
         calificacion.corredora = usuario.corredora
+        calificacion.propietario = usuario
+        calificacion.origen = "CORREDOR"
     nueva = calificacion.pk is None
     try:
         # Alertas en la misma transacción: si su bitácora falla no queda nada (RF-36, RF-47).
@@ -225,8 +274,9 @@ def calificacion_nueva(request):
 def calificacion_editar(request, pk):
     usuario = request.usuario
     calificacion = obtener_autorizada(request, pk, "calificacion_editar")
-    if calificacion.origen == ORIGEN_BOLSA:
+    if calificacion.origen == ORIGEN_BOLSA or (usuario.rol == "CORREDOR" and calificacion.propietario_id is None):
         # image20: los registros de la Bolsa no se editan; se crea una versión.
+        # Un Corredor tampoco modifica lo compartido: personaliza creando su versión privada.
         return redirect("calificacion_version", calificacion.pk)
     datos = request.POST if request.method == "POST" else None
     formulario = FormularioCalificacion(datos, instance=calificacion, usuario=usuario)
@@ -259,7 +309,7 @@ def calificacion_version(request, pk):
     """
     usuario = request.usuario
     bolsa = obtener_autorizada(request, pk, "calificacion_version")
-    if bolsa.origen != ORIGEN_BOLSA:
+    if bolsa.origen != ORIGEN_BOLSA and not (usuario.rol == "CORREDOR" and bolsa.propietario_id is None):
         return redirect("calificacion_editar", bolsa.pk)
     datos = request.POST if request.method == "POST" else None
     formulario = FormularioVersion(datos, initial=datos_version(bolsa), usuario=usuario)
@@ -276,7 +326,7 @@ def calificacion_version(request, pk):
 def calificacion_eliminar(request, pk):
     usuario = request.usuario
     calificacion = obtener_autorizada(request, pk, "calificacion_eliminar")
-    if calificacion.origen == ORIGEN_BOLSA:
+    if calificacion.origen == ORIGEN_BOLSA or not puede_modificar(usuario, calificacion):
         # RF-12 e informe 5.2: los registros de la Bolsa se conservan; se
         # corrigen creando una versión de la corredora (image20).
         registrar_acceso_denegado(request, usuario, "calificacion_eliminar")

@@ -70,6 +70,7 @@ def calificacion_anterior(calificacion):
         instrumento=calificacion.instrumento,
         secuencia=calificacion.secuencia,
         origen=calificacion.origen,
+        propietario_id=calificacion.propietario_id,
         ejercicio=calificacion.ejercicio - 1,
     ).first()
 

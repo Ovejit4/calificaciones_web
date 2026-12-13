@@ -211,6 +211,7 @@ def analizar_lote(contenido: bytes, corredora) -> Analisis:
     if analisis.registros:
         consulta = CalificacionTributaria.objects.filter(
             corredora=corredora,
+            propietario__isnull=True,
             origen=ORIGEN_LOTE,
             ejercicio__in={registro.ejercicio for registro in analisis.registros},
         ).prefetch_related("factores")
@@ -319,6 +320,7 @@ def importar_archivo(archivo, usuario) -> ResultadoImportacion:
             for registro in analisis.registros:
                 calificacion = CalificacionTributaria.objects.filter(
                     corredora_id=bloqueado.corredora_id,
+                    propietario__isnull=True,
                     origen=ORIGEN_LOTE,
                     ejercicio=registro.ejercicio,
                     mercado=registro.mercado,

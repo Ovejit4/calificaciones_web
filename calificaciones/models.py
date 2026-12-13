@@ -172,6 +172,13 @@ class CalificacionTributaria(Trazabilidad):
         blank=True,
         related_name="calificaciones",
     )
+    # Aislamiento por usuario: NULL = registro compartido (base de la Bolsa o
+    # ingresado por Admin/Analista/CSV); con valor = versión privada de ese
+    # Corredor. Solo su dueño (y el Administrador) la ve o la modifica.
+    propietario = models.ForeignKey(
+        "Usuario", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="calificaciones_privadas", db_index=False,
+    )
 
     class Meta:
         db_table = "calificacion_tributaria"
@@ -184,10 +191,22 @@ class CalificacionTributaria(Trazabilidad):
             models.Index(fields=["ejercicio", "estado"], name="ix_calificacion_ejer_estado"),
         ]
         constraints = [
-            # Clave de negocio: no se puede repetir esta combinación
+            # Clave de negocio de los registros compartidos: no se puede repetir.
             models.UniqueConstraint(
                 fields=["corredora", "ejercicio", "mercado", "instrumento", "secuencia", "origen"],
+                condition=Q(propietario__isnull=True),
                 name="uq_calificacion_negocio",
+            ),
+            # Cada Corredor tiene a lo más una versión privada por clave de negocio.
+            models.UniqueConstraint(
+                fields=["propietario", "corredora", "ejercicio", "mercado", "instrumento", "secuencia", "origen"],
+                condition=Q(propietario__isnull=False),
+                name="uq_calificacion_privada",
+            ),
+            # Una versión privada siempre es de origen CORREDOR (nunca de la Bolsa).
+            models.CheckConstraint(
+                condition=Q(propietario__isnull=True) | Q(origen="CORREDOR"),
+                name="ck_calificacion_privada_origen",
             ),
             models.CheckConstraint(condition=dominio("origen", ORIGENES_CALIFICACION), name="ck_calificacion_origen"),
             models.CheckConstraint(condition=dominio("estado", ESTADOS_CALIFICACION), name="ck_calificacion_estado"),

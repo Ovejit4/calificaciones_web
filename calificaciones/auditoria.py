@@ -68,6 +68,7 @@ CAMPOS_CALIFICACION = [
     "estado",
     "rut_inversionista",
     "archivo_origen_id",
+    "propietario_id",
 ]
 
 

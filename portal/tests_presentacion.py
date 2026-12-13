@@ -48,10 +48,11 @@ class PantallasTests(TestCase):
     def setUp(self):
         self.admin = crear_usuario("ADMIN")
 
-    def crear(self, **factores):
+    def crear(self, propietario=None, **factores):
         calificacion = CalificacionTributaria(
             corredora=self.admin.corredora, ejercicio=2025, mercado="Santiago", instrumento="SQM-B",
             secuencia=1001, origen="CORREDOR", estado="PENDIENTE", rut_inversionista="11111111-1",
+            propietario=propietario,
         )
         return calificacion.guardar_con_factores(
             {int(numero.split("_")[1]): valor for numero, valor in factores.items()}, usuario=self.admin,
@@ -73,8 +74,8 @@ class PantallasTests(TestCase):
         self.assertContains(respuesta, "0,1520")
 
     def test_corredor_ve_factores_de_solo_lectura(self):
-        calificacion = self.crear(factor_8=Decimal("0.152"))
         corredor = crear_usuario("CORREDOR", corredora=self.admin.corredora)
+        calificacion = self.crear(factor_8=Decimal("0.152"), propietario=corredor)
         iniciar_sesion(self.client, corredor)
         respuesta = self.client.get(reverse("calificacion_editar", args=[calificacion.pk]))
         self.assertContains(respuesta, "Factores: solo lectura (los define el Analista)")

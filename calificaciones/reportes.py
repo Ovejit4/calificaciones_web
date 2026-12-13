@@ -108,7 +108,13 @@ def puede_ver_reporte(usuario, reporte):
 def calificaciones_elegibles(usuario, periodo, rut_inversionista=""):
     """Calificaciones visibles del período con estado distinto de PENDIENTE.
     Con rut_inversionista (ya normalizado), solo las de ese inversionista."""
-    elegibles = calificaciones_visibles(usuario).filter(ejercicio=periodo).exclude(estado=ESTADO_NO_ELEGIBLE)
+    # Los reportes oficiales solo usan registros compartidos: una personalización
+    # privada de un Corredor nunca entra en un reporte de la corredora.
+    elegibles = (
+        calificaciones_visibles(usuario)
+        .filter(ejercicio=periodo, propietario__isnull=True)
+        .exclude(estado=ESTADO_NO_ELEGIBLE)
+    )
     if rut_inversionista:
         elegibles = elegibles.filter(rut_inversionista=normalizar_rut(rut_inversionista))
     return elegibles

@@ -56,6 +56,7 @@ ETIQUETAS_CAMPO = {
     "estado": "Estado",
     "rut_inversionista": "RUT inversionista",
     "archivo_origen_id": "Archivo de carga",
+    "propietario_id": "Propietario de la versión privada",
     "rol": "Rol",
     "nombre": "Nombre",
     "email": "Correo",

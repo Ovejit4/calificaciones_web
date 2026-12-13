@@ -47,6 +47,10 @@
               {{ campo.errors }}
             </div>
           {% endfor %}
+          {% if request.usuario.rol != "CORREDOR" %}
+            <datalist id="catalogo-mercado">{% for valor in formulario.catalogo_mercado %}<option value="{{ valor }}">{% endfor %}</datalist>
+            <datalist id="catalogo-instrumento">{% for valor in formulario.catalogo_instrumento %}<option value="{{ valor }}">{% endfor %}</datalist>
+          {% endif %}
         </div>
         <p class="text-body-secondary small mt-3 mb-0"><span aria-hidden="true">*</span> Campo obligatorio.</p>
       </div>

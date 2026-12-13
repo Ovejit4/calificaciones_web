@@ -1,4 +1,4 @@
-Django==5.2.19
+Django==5.2.20
 psycopg[binary]==3.3.9
 # Cifrado AES-256-GCM de los respaldos (HU-09). Versión probada: 51.0.1.
 cryptography==51.0.1

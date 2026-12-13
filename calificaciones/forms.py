@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from .calculo import DESPLAZAMIENTO_FACTOR, MONTO_MAX, MONTO_MIN, NUMEROS_MONTO, calcular_factores
 from .models import CalificacionTributaria, Corredora
@@ -126,6 +127,29 @@ class CampoDecimalConComa(forms.DecimalField):
         # Sin min/max/step de HTML: el campo de texto no debe rechazar la coma en el navegador.
         return {}
 
+def catalogo_valores(campo, usuario, actual=None):
+    """Valores ya conocidos de "mercado" o "instrumento" para el selector.
+
+    Sale de las calificaciones existentes (y, para el mercado, de la corredora):
+    no hay un catálogo oficial confirmado, así que no se inventa ninguno. Para
+    un Corredor solo cuenta lo de su corredora que él puede ver (compartido y
+    propio). El valor que ya tiene el registro se conserva aunque ya no esté
+    en uso (valores históricos)."""
+    registros = CalificacionTributaria.objects.all()
+    corredoras = Corredora.objects.all()
+    if usuario.rol == "CORREDOR":
+        registros = registros.filter(corredora_id=usuario.corredora_id).filter(
+            Q(propietario=usuario) | Q(propietario__isnull=True)
+        )
+        corredoras = corredoras.filter(pk=usuario.corredora_id)
+    valores = set(registros.values_list(campo, flat=True))
+    if campo == "mercado":
+        valores |= set(corredoras.values_list("mercado", flat=True))
+    if actual:
+        valores.add(actual)
+    return sorted(valor for valor in valores if valor)
+
+
 class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
     """Ingreso y edición manual de una calificación (RF-17, RF-18).
 
@@ -163,8 +187,25 @@ class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
         self.usuario = usuario
         if usuario.rol == "CORREDOR":
             del self.fields["corredora"]
+            # Lo que crea o personaliza un Corredor es siempre una versión suya (origen CORREDOR).
+            self.fields["origen"].choices = [("CORREDOR", "Corredor")]
         else:
             self.fields["corredora"].queryset = Corredora.objects.order_by("razon_social")
+
+        # Mercado e instrumento: selector con los valores conocidos. El Corredor solo
+        # elige entre ellos (se valida en el servidor); Administrador y Analista, que
+        # dan de alta instrumentos nuevos, escriben el valor con sugerencias.
+        for campo, etiqueta in (("mercado", "Mercado"), ("instrumento", "Instrumento")):
+            actual = getattr(self.instance, campo) if self.instance.pk else (self.initial.get(campo))
+            valores = catalogo_valores(campo, usuario, actual)
+            if usuario.rol == "CORREDOR":
+                self.fields[campo] = forms.ChoiceField(
+                    label=etiqueta, choices=[("", "Selecciona…")] + [(valor, valor) for valor in valores],
+                    error_messages={"invalid_choice": f"Selecciona un {etiqueta.lower()} de la lista."},
+                )
+            else:
+                self.fields[campo].widget.attrs["list"] = f"catalogo-{campo}"
+            setattr(self, f"catalogo_{campo}", valores)
 
         # Un estado heredado (por ejemplo de una carga) se conserva como opción.
         estado_actual = self.instance.estado if self.instance.pk else None
@@ -236,7 +277,12 @@ class FormularioCalificacion(AvisoCamposObligatorios, forms.ModelForm):
         for mensaje in self._errores_numeros_monto():
             self.add_error(None, mensaje)
         if corredora is not None and all(valor not in (None, "") for valor in clave.values()):
-            duplicadas = CalificacionTributaria.objects.filter(corredora=corredora, **clave)
+            # La clave se revisa dentro del mismo ámbito: el de la versión privada
+            # del Corredor o el de los registros compartidos.
+            propietario = self.usuario if self.usuario.rol == "CORREDOR" else (
+                self.instance.propietario if self.instance.pk else None
+            )
+            duplicadas = CalificacionTributaria.objects.filter(corredora=corredora, propietario=propietario, **clave)
             if self.instance.pk:
                 duplicadas = duplicadas.exclude(pk=self.instance.pk)
             if duplicadas.exists():

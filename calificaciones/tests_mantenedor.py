@@ -113,24 +113,31 @@ class IngresoManualTests(BaseMantenedor):
         self.assertFalse(CalificacionTributaria.objects.exists())
 
     def test_clave_de_negocio_duplicada_muestra_error_claro(self):
-        self.crear(self.corredora_a)
+        # Un Corredor repite la clave de SU versión privada: se rechaza.
+        self.crear(self.corredora_a, propietario=self.corredor_a)
         iniciar_sesion(self.client, self.corredor_a)
         respuesta = self.client.post(reverse("calificacion_nueva"), datos_formulario())
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, "Ya existe una calificación con la misma corredora")
         self.assertEqual(CalificacionTributaria.objects.count(), 1)
-        # Con otro origen ya no es la misma clave.
-        otra = self.client.post(reverse("calificacion_nueva"), datos_formulario(origen="BOLSA"))
-        self.assertEqual(otra.status_code, 302)
+        # El Administrador repite la clave de un registro compartido: también se rechaza.
+        self.crear(self.corredora_a, origen="BOLSA")
+        iniciar_sesion(self.client, self.admin)
+        duplicada = self.client.post(
+            reverse("calificacion_nueva"), datos_formulario(origen="BOLSA", corredora=self.corredora_a.pk),
+        )
+        self.assertContains(duplicada, "Ya existe una calificación con la misma corredora")
 
     def test_corredor_no_elige_corredora(self):
+        # El Corredor elige entre instrumentos y mercados ya conocidos.
+        self.crear(self.corredora_a, origen="BOLSA")
         iniciar_sesion(self.client, self.corredor_a)
         formulario = self.client.get(reverse("calificacion_nueva"))
         self.assertNotIn("corredora", formulario.context["formulario"].fields)
         self.assertContains(formulario, "Corredora de Prueba")
         # Aunque envíe otra corredora, se usa la del usuario.
-        self.client.post(reverse("calificacion_nueva"), datos_formulario(corredora=self.corredora_b.pk))
-        self.assertEqual(CalificacionTributaria.objects.get().corredora, self.corredora_a)
+        self.client.post(reverse("calificacion_nueva"), datos_formulario(corredora=self.corredora_b.pk, secuencia="9"))
+        self.assertEqual(CalificacionTributaria.objects.get(secuencia=9).corredora, self.corredora_a)
 
     def test_fallo_de_bitacora_muestra_mensaje_y_no_guarda(self):
         iniciar_sesion(self.client, self.admin)
@@ -167,7 +174,7 @@ class EdicionYEliminacionTests(BaseMantenedor):
 
     def test_corredor_no_escribe_factores_pero_si_montos_y_datos(self):
         # Decisión del líder: solo Administrador y Analista escriben factores.
-        calificacion = self.crear(self.corredora_a, {8: Decimal("0.4"), 9: Decimal("0.2")})
+        calificacion = self.crear(self.corredora_a, {8: Decimal("0.4"), 9: Decimal("0.2")}, propietario=self.corredor_a)
         iniciar_sesion(self.client, self.corredor_a)
         ruta = reverse("calificacion_editar", args=[calificacion.pk])
         formulario = self.client.get(ruta).context["formulario"]
@@ -189,10 +196,29 @@ class EdicionYEliminacionTests(BaseMantenedor):
         self.assertEqual(calificacion.montos.get(numero_monto=1).valor, Decimal("150.50"))
 
     def test_corredor_crea_sin_factores(self):
+        self.crear(self.corredora_a, origen="BOLSA")
         iniciar_sesion(self.client, self.corredor_a)
-        respuesta = self.client.post(reverse("calificacion_nueva"), datos_formulario(factor_8="0.5"))
+        respuesta = self.client.post(reverse("calificacion_nueva"), datos_formulario(factor_8="0.5", secuencia="9"))
         self.assertEqual(respuesta.status_code, 302)
-        self.assertFalse(CalificacionTributaria.objects.get().factores.exists())
+        self.assertFalse(CalificacionTributaria.objects.get(secuencia=9).factores.exists())
+
+    def test_corredor_solo_elige_instrumento_y_mercado_conocidos(self):
+        self.crear(self.corredora_a, origen="BOLSA")
+        iniciar_sesion(self.client, self.corredor_a)
+        formulario = self.client.get(reverse("calificacion_nueva")).context["formulario"]
+        self.assertEqual([valor for valor, _ in formulario.fields["instrumento"].choices][1:], ["INST-1"])
+        self.assertEqual("Santiago" in dict(formulario.fields["mercado"].choices), True)
+        # Un valor fuera del catálogo se rechaza en el servidor aunque el navegador lo envíe.
+        rechazada = self.client.post(reverse("calificacion_nueva"), datos_formulario(instrumento="INVENTADO", secuencia="5"))
+        self.assertEqual(rechazada.status_code, 200)
+        self.assertContains(rechazada, "Selecciona un instrumento de la lista.")
+        self.assertFalse(CalificacionTributaria.objects.filter(instrumento="INVENTADO").exists())
+        # El Administrador, que da de alta instrumentos nuevos, puede escribir uno nuevo.
+        iniciar_sesion(self.client, self.admin)
+        nueva = self.client.post(reverse("calificacion_nueva"), datos_formulario(
+            instrumento="INSTRUMENTO-NUEVO", secuencia="6", corredora=self.corredora_a.pk,
+        ))
+        self.assertEqual(nueva.status_code, 302)
 
     def test_editar_sin_cambiar_clave_no_se_considera_duplicada(self):
         calificacion = self.crear(self.corredora_a)
@@ -304,12 +330,18 @@ class AuditorSoloLecturaTests(BaseMantenedor):
 
     def test_roles_con_escritura_ven_botones(self):
         calificacion = self.crear(self.corredora_a)
+        propia = self.crear(self.corredora_a, propietario=self.corredor_a, secuencia=2)
         for usuario in (self.admin, crear_usuario("ANALISTA"), self.corredor_a):
             iniciar_sesion(self.client, usuario)
             with self.subTest(rol=usuario.rol):
                 grilla = self.client.get(reverse("calificaciones"))
                 self.assertContains(grilla, reverse("calificacion_nueva"))
-                self.assertContains(grilla, reverse("calificacion_editar", args=[calificacion.pk]))
+                if usuario.rol == "CORREDOR":
+                    # Lo compartido se personaliza; lo propio se edita.
+                    self.assertContains(grilla, reverse("calificacion_version", args=[calificacion.pk]))
+                    self.assertContains(grilla, reverse("calificacion_editar", args=[propia.pk]))
+                else:
+                    self.assertContains(grilla, reverse("calificacion_editar", args=[calificacion.pk]))
                 self.assertEqual(self.client.get(reverse("calificacion_nueva")).status_code, 200)
 
 

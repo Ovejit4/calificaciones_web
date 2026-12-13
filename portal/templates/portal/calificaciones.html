@@ -34,7 +34,7 @@
                   <th scope="row">{{ registro.instrumento }}</th>
                   <td>{{ registro.secuencia }}</td>
                   <td>{{ registro.mercado }}</td>
-                  <td>{{ registro.get_origen_display }}{% if registro.fuente %}<br><small>{{ registro.fuente }}</small>{% endif %}</td>
+                  <td>{{ registro.get_origen_display }}{% if registro.fuente %}<br><small>{{ registro.fuente }}</small>{% endif %}{% if registro.es_privada %}<br><small>Versión privada</small>{% endif %}</td>
                   <td>{{ registro.corredora }}</td>
                   <td class="num">{% if registro.factor_8 is not None %}{{ registro.factor_8|factor_cl }}{% else %}—{% endif %}</td>
                   <td class="num">{% if registro.factor_9 is not None %}{{ registro.factor_9|factor_cl }}{% else %}—{% endif %}</td>
@@ -43,7 +43,7 @@
                   <td>
                     <div class="acciones-tabla">
                       {% if puede_escribir %}
-                        {% if registro.es_bolsa %}
+                        {% if registro.crear_version %}
                           <a class="link-accion" href="{% url 'calificacion_version' registro.pk %}" aria-label="Crear versión de la corredora de {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Crear versión</a>
                         {% else %}
                           <a class="link-accion" href="{% url 'calificacion_editar' registro.pk %}" aria-label="Editar {{ registro.instrumento }} secuencia {{ registro.secuencia }}">Editar</a>
